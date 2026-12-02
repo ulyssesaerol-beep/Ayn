@@ -1,0 +1,327 @@
+// Ayn console firmware, for the ESP32 in the console's drawer.
+//
+//   LED ring   shows the intake light the dashboard shows: green, amber, red.
+//              A white comet circles while the crew has been paged and nobody
+//              has acknowledged yet. One green flash when someone does.
+//   Red button pages the crew for the train at the top of the cleaning list.
+//
+// Board: ESP32 Dev Module (ESP32-WROOM-32, CH340C USB).
+// Libraries (Arduino IDE, Library Manager): Adafruit NeoPixel, ArduinoJson 7.
+// Copy secrets.example.h to secrets.h and fill it in before uploading.
+//
+// Wiring (docs/CONSOLE.md has the full guide):
+//   ring DI  -> GPIO 13     ring 5V -> VIN (5V)     ring GND -> GND
+//   button COM -> GND       button NO -> GPIO 27
+//   button LED + -> VIN     button LED - -> GND     (always lit)
+
+#include <Adafruit_NeoPixel.h>
+#include <ArduinoJson.h>
+#include <HTTPClient.h>
+#include <WiFi.h>
+#include <WiFiClientSecure.h>
+
+#include "secrets.h"
+
+// ---- Pins and settings -----------------------------------------------------
+
+const int RING_PIN = 13;
+const int BUTTON_PIN = 27;
+// 16 for one ring. 32 if you chain the second ring (ring 1 DO -> ring 2 DI).
+const int RING_LEDS = 16;
+// 0 to 255. 60 is bright enough for a booth and keeps the USB current low.
+const uint8_t BRIGHTNESS = 60;
+
+const unsigned long POLL_MS = 700;          // how often to ask the server for the light
+const unsigned long DEBOUNCE_MS = 40;       // ignore switch bounce shorter than this
+const unsigned long PRESS_QUEUE_MS = 60000; // a press made offline is sent if we reconnect within this
+const unsigned long STALE_MS = 8000;        // no good answer for this long: show "offline"
+
+// ---- State -----------------------------------------------------------------
+
+Adafruit_NeoPixel ring(RING_LEDS, RING_PIN, NEO_GRB + NEO_KHZ800);
+WiFiClientSecure tls;
+
+enum Light { LIGHT_UNKNOWN, LIGHT_GREEN, LIGHT_AMBER, LIGHT_RED };
+
+Light light = LIGHT_UNKNOWN;
+String dispatchId = "";      // latest page the server reported
+bool dispatchAcked = false;  // has it been acknowledged
+unsigned long lastGoodPoll = 0;
+unsigned long lastPoll = 0;
+
+// One-off animations layered over the base light.
+enum Effect { FX_NONE, FX_PRESSED, FX_SENT, FX_COOLDOWN, FX_ERROR, FX_ACK };
+Effect effect = FX_NONE;
+unsigned long effectStart = 0;
+
+bool pressQueued = false;
+unsigned long pressQueuedAt = 0;
+
+// ---- Setup -----------------------------------------------------------------
+
+void setup() {
+  Serial.begin(115200);
+  delay(200);
+  Serial.println();
+  Serial.println("[ayn] console starting");
+
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  ring.begin();
+  ring.setBrightness(BRIGHTNESS);
+  ring.clear();
+  ring.show();
+
+  // Hackathon shortcut: trust the server without checking its certificate.
+  // The device token still protects the routes. For a real install, pin the
+  // root certificate with tls.setCACert(...).
+  tls.setInsecure();
+
+  WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  Serial.printf("[ayn] joining Wi-Fi \"%s\"\n", WIFI_SSID);
+}
+
+// ---- Main loop -------------------------------------------------------------
+
+void loop() {
+  unsigned long now = millis();
+
+  if (buttonPressed(now)) {
+    Serial.println("[ayn] button pressed");
+    startEffect(FX_PRESSED);
+    render(now);
+    if (WiFi.status() == WL_CONNECTED) {
+      sendNotify();
+    } else {
+      // Keep the press and send it when the hotspot comes back.
+      pressQueued = true;
+      pressQueuedAt = now;
+      Serial.println("[ayn] offline, press queued");
+    }
+  }
+
+  if (WiFi.status() == WL_CONNECTED) {
+    if (pressQueued) {
+      pressQueued = false;
+      if (now - pressQueuedAt < PRESS_QUEUE_MS) sendNotify();
+      else Serial.println("[ayn] queued press too old, dropped");
+    }
+    if (now - lastPoll >= POLL_MS) {
+      lastPoll = now;
+      poll();
+    }
+  }
+
+  render(millis());
+  delay(16);  // about 60 frames a second
+}
+
+// ---- Button ----------------------------------------------------------------
+
+// True once per press, on the moment it goes down.
+bool buttonPressed(unsigned long now) {
+  static bool stable = HIGH;
+  static bool lastRead = HIGH;
+  static unsigned long changedAt = 0;
+
+  bool reading = digitalRead(BUTTON_PIN);
+  if (reading != lastRead) {
+    lastRead = reading;
+    changedAt = now;
+  }
+  if (now - changedAt > DEBOUNCE_MS && reading != stable) {
+    stable = reading;
+    return stable == LOW;  // pulled up, so pressed reads LOW
+  }
+  return false;
+}
+
+// ---- Server ----------------------------------------------------------------
+
+// GET /api/device: the light colour and the latest page.
+void poll() {
+  // Kept between polls so the TLS connection is reused: a fresh handshake
+  // every 700 ms would stall the ring animation.
+  static HTTPClient http;
+  http.setReuse(true);
+  http.setTimeout(4000);
+  if (!http.begin(tls, String(AYN_URL) + "/api/device")) return;
+  http.addHeader("Authorization", String("Bearer ") + DEVICE_TOKEN);
+  int code = http.GET();
+  if (code != 200) {
+    Serial.printf("[ayn] poll failed: %d %s\n", code, code > 0 ? http.getString().c_str() : "");
+    http.end();
+    return;
+  }
+
+  // getString handles chunked responses; the body is a few hundred bytes.
+  String body = http.getString();
+  http.end();
+  JsonDocument doc;
+  DeserializationError err = deserializeJson(doc, body);
+  if (err) {
+    Serial.printf("[ayn] bad JSON: %s\n", err.c_str());
+    return;
+  }
+
+  const char* status = doc["status"] | "";
+  Light next = strcmp(status, "critical") == 0 ? LIGHT_RED
+               : strcmp(status, "watch") == 0  ? LIGHT_AMBER
+               : strcmp(status, "healthy") == 0 ? LIGHT_GREEN
+                                                : LIGHT_UNKNOWN;
+  if (next != light) Serial.printf("[ayn] light -> %s (hour %d)\n", status, (int)(doc["hour"] | 0));
+  light = next;
+
+  JsonVariant d = doc["dispatch"];
+  if (d.isNull()) {
+    dispatchId = "";
+    dispatchAcked = false;
+  } else {
+    String id = d["id"] | "";
+    bool acked = d["acked"] | false;
+    // Flash green when a page we saw waiting gets acknowledged.
+    if (id == dispatchId && acked && !dispatchAcked) {
+      Serial.printf("[ayn] acknowledged by %s\n", (const char*)(d["by"] | "the crew"));
+      startEffect(FX_ACK);
+    }
+    dispatchId = id;
+    dispatchAcked = acked;
+  }
+  lastGoodPoll = millis();
+}
+
+// POST /api/device/notify: page the crew. Retries once on a network error.
+void sendNotify() {
+  for (int attempt = 1; attempt <= 2; attempt++) {
+    HTTPClient http;
+    http.setTimeout(10000);
+    if (!http.begin(tls, String(AYN_URL) + "/api/device/notify")) continue;
+    http.addHeader("Authorization", String("Bearer ") + DEVICE_TOKEN);
+    http.addHeader("Content-Type", "application/json");
+    int code = http.POST("{}");
+    String body = code > 0 ? http.getString() : "";
+    http.end();
+
+    if (code == 200) {
+      if (body.indexOf("\"cooldown\"") >= 0) {
+        Serial.println("[ayn] already paged a moment ago");
+        startEffect(FX_COOLDOWN);
+      } else {
+        Serial.printf("[ayn] crew paged: %s\n", body.c_str());
+        startEffect(FX_SENT);
+        lastPoll = 0;  // pick up the new page straight away
+      }
+      return;
+    }
+    Serial.printf("[ayn] notify failed (attempt %d): %d %s\n", attempt, code, body.c_str());
+    if (code > 0) break;  // the server answered; trying again will not help
+    delay(400);
+  }
+  startEffect(FX_ERROR);
+}
+
+// ---- Ring ------------------------------------------------------------------
+
+void startEffect(Effect e) {
+  effect = e;
+  effectStart = millis();
+}
+
+uint32_t rgb(uint8_t r, uint8_t g, uint8_t b, float level) {
+  return ring.Color((uint8_t)(r * level), (uint8_t)(g * level), (uint8_t)(b * level));
+}
+
+void fill(uint32_t c) {
+  for (int i = 0; i < RING_LEDS; i++) ring.setPixelColor(i, c);
+}
+
+// A bright dot running round the ring with a fading tail.
+void comet(unsigned long t, unsigned long periodMs, uint8_t r, uint8_t g, uint8_t b) {
+  float head = (float)(t % periodMs) / periodMs * RING_LEDS;
+  for (int k = 0; k < 5; k++) {
+    int i = ((int)head - k + RING_LEDS) % RING_LEDS;
+    float level = 1.0f - k * 0.22f;
+    ring.setPixelColor(i, rgb(r, g, b, level));
+  }
+}
+
+void render(unsigned long now) {
+  bool offline = WiFi.status() != WL_CONNECTED || now - lastGoodPoll > STALE_MS;
+  unsigned long t = now - effectStart;
+
+  // One-off effects first. Each ends by setting effect back to FX_NONE.
+  switch (effect) {
+    case FX_PRESSED:  // instant feedback while the request is in flight
+      fill(rgb(255, 255, 255, 0.35f));
+      ring.show();
+      return;
+    case FX_SENT:  // two quick sweeps of amber: the page is out
+      if (t < 900) {
+        ring.clear();
+        comet(t, 450, 255, 150, 20);
+        ring.show();
+        return;
+      }
+      break;
+    case FX_COOLDOWN:  // two short white blinks: already paged, nothing sent
+      if (t < 700) {
+        fill(((t / 175) % 2 == 0) ? rgb(255, 255, 255, 0.5f) : 0);
+        ring.show();
+        return;
+      }
+      break;
+    case FX_ERROR:  // three red blinks: the page did not go out
+      if (t < 1500) {
+        fill(((t / 250) % 2 == 0) ? rgb(255, 0, 0, 1.0f) : 0);
+        ring.show();
+        return;
+      }
+      break;
+    case FX_ACK:  // one green flash that fades out
+      if (t < 1600) {
+        float level = t < 250 ? (float)t / 250 : 1.0f - (float)(t - 250) / 1350;
+        fill(rgb(0, 255, 60, level));
+        ring.show();
+        return;
+      }
+      break;
+    default:
+      break;
+  }
+  effect = FX_NONE;
+
+  if (offline) {
+    // Dim blue comet: looking for Wi-Fi or the server.
+    ring.clear();
+    comet(now, 1400, 0, 60, 255);
+    ring.show();
+    return;
+  }
+
+  // Base light. Green is steady, amber breathes, red pulses faster.
+  float level = 1.0f;
+  uint8_t r = 0, g = 0, b = 0;
+  switch (light) {
+    case LIGHT_GREEN:
+      r = 0, g = 220, b = 90;
+      break;
+    case LIGHT_AMBER:
+      r = 255, g = 140, b = 0;
+      level = 0.55f + 0.45f * (0.5f + 0.5f * sinf(now / 2200.0f * TWO_PI));
+      break;
+    case LIGHT_RED:
+      r = 255, g = 20, b = 10;
+      level = 0.45f + 0.55f * (0.5f + 0.5f * sinf(now / 900.0f * TWO_PI));
+      break;
+    default:
+      r = 60, g = 60, b = 60;
+      level = 0.4f;
+  }
+  fill(rgb(r, g, b, level));
+
+  // Paged, nobody has acknowledged yet: a white comet circles over the light.
+  if (dispatchId.length() > 0 && !dispatchAcked) comet(now, 1200, 255, 255, 255);
+
+  ring.show();
+}
