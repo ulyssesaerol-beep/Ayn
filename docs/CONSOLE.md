@@ -244,7 +244,7 @@ In `firmware/ayn-console/`, copy `secrets.example.h` to `secrets.h` and fill in:
 | Amber, breathing | Intake light amber: the bloom is on its way |
 | Red, pulsing | Intake light red: an intake is at critical risk |
 | White comet circling over the colour | The crew has been paged and nobody has acknowledged |
-| One green flash | Someone tapped Acknowledge |
+| Ten green blinks | Someone tapped Acknowledge |
 | Dim white while the button is down | Sending the page |
 | Two amber sweeps | The page went out |
 | Two short white blinks | Already paged in the last 15 s, nothing sent |
@@ -262,7 +262,7 @@ In `firmware/ayn-console/`, copy `secrets.example.h` to `secrets.h` and fill in:
 3. Press the red button. The ring sweeps amber twice, the console screen shows
    **Crew paged**, and the crew phone rings.
 4. On the phone, tap **Acknowledge**. Within a second or two the screen shows
-   **Acknowledged** with the name, and the ring flashes green.
+   **Acknowledged** with the name, and the ring blinks green ten times.
 5. Press **R** on the console screen before the next visitor.
 
 ## 7. Troubleshooting

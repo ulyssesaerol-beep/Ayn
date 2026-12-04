@@ -31,10 +31,12 @@ const int RING_LEDS = 16;
 // 0 to 255. 60 is bright enough for a booth and keeps the USB current low.
 const uint8_t BRIGHTNESS = 60;
 
-const unsigned long POLL_MS = 700;          // how often to ask the server for the light
+const unsigned long POLL_MS = 1000;         // how often to ask the server for the light
 const unsigned long DEBOUNCE_MS = 40;       // ignore switch bounce shorter than this
 const unsigned long PRESS_QUEUE_MS = 60000; // a press made offline is sent if we reconnect within this
-const unsigned long STALE_MS = 8000;        // no good answer for this long: show "offline"
+const unsigned long STALE_MS = 15000;       // no good answer for this long: show "offline"
+const int ACK_BLINKS = 10;                  // green blinks when the crew acknowledges
+const unsigned long ACK_BLINK_MS = 400;     // one blink: 240 ms on, 160 ms off
 
 // ---- State -----------------------------------------------------------------
 
@@ -57,6 +59,8 @@ unsigned long effectStart = 0;
 bool pressQueued = false;
 unsigned long pressQueuedAt = 0;
 
+void IRAM_ATTR onButtonChange();  // the button interrupt, defined below
+
 // ---- Setup -----------------------------------------------------------------
 
 void setup() {
@@ -66,6 +70,9 @@ void setup() {
   Serial.println("[ayn] console starting");
 
   pinMode(BUTTON_PIN, INPUT_PULLUP);
+  attachInterrupt(digitalPinToInterrupt(BUTTON_PIN), onButtonChange, CHANGE);
+  delay(20);
+  Serial.printf("[ayn] button pin at start: %s (should be HIGH)\n", digitalRead(BUTTON_PIN) == LOW ? "LOW" : "HIGH");
   ring.begin();
   ring.setBrightness(BRIGHTNESS);
   ring.clear();
@@ -119,39 +126,52 @@ void loop() {
 
 // ---- Button ----------------------------------------------------------------
 
-// True once per press, on the moment it goes down.
-bool buttonPressed(unsigned long now) {
-  static bool stable = HIGH;
-  static bool lastRead = HIGH;
-  static unsigned long changedAt = 0;
+// Presses are caught by an interrupt, not by reading the pin in loop(): the
+// loop spends about a second in each HTTPS request, and a quick press would
+// come and go unseen in between.
+volatile bool pressPending = false;
+volatile unsigned long lastAccepted = 0;
+volatile unsigned long lastReleased = 0;
 
-  bool reading = digitalRead(BUTTON_PIN);
-  if (reading != lastRead) {
-    lastRead = reading;
-    changedAt = now;
+void IRAM_ATTR onButtonChange() {
+  unsigned long now = millis();
+  if (digitalRead(BUTTON_PIN) == HIGH) {
+    lastReleased = now;  // let go (or a bounce): remember when
+    return;
   }
-  if (now - changedAt > DEBOUNCE_MS && reading != stable) {
-    stable = reading;
-    return stable == LOW;  // pulled up, so pressed reads LOW
+  // Pressed. Ignore the bounce right after a release and repeats within 1 s.
+  if (now - lastReleased > 80 && now - lastAccepted > 1000) {
+    lastAccepted = now;
+    pressPending = true;
   }
-  return false;
+}
+
+// True once per press.
+bool buttonPressed(unsigned long now) {
+  (void)now;
+  if (!pressPending) return false;
+  pressPending = false;
+  Serial.println("[ayn] button pin LOW (pressed)");
+  return true;
 }
 
 // ---- Server ----------------------------------------------------------------
 
 // GET /api/device: the light colour and the latest page.
 void poll() {
-  // Kept between polls so the TLS connection is reused: a fresh handshake
-  // every 700 ms would stall the ring animation.
-  static HTTPClient http;
-  http.setReuse(true);
-  http.setTimeout(4000);
+  // A fresh connection each time: reusing one TLS connection between polls
+  // makes the ESP32 time out (-11) once the server has quietly closed it.
+  HTTPClient http;
+  http.setReuse(false);
+  http.setTimeout(10000);
+  http.setConnectTimeout(10000);
   if (!http.begin(tls, String(AYN_URL) + "/api/device")) return;
   http.addHeader("Authorization", String("Bearer ") + DEVICE_TOKEN);
   int code = http.GET();
   if (code != 200) {
-    Serial.printf("[ayn] poll failed: %d %s\n", code, code > 0 ? http.getString().c_str() : "");
+    Serial.printf("[ayn] poll failed: %d %s\n", code, code > 0 ? http.getString().c_str() : http.errorToString(code).c_str());
     http.end();
+    tls.stop();  // start the next poll from a clean connection
     return;
   }
 
@@ -195,7 +215,9 @@ void poll() {
 void sendNotify() {
   for (int attempt = 1; attempt <= 2; attempt++) {
     HTTPClient http;
-    http.setTimeout(10000);
+    http.setReuse(false);
+    http.setTimeout(15000);
+    http.setConnectTimeout(10000);
     if (!http.begin(tls, String(AYN_URL) + "/api/device/notify")) continue;
     http.addHeader("Authorization", String("Bearer ") + DEVICE_TOKEN);
     http.addHeader("Content-Type", "application/json");
@@ -214,7 +236,8 @@ void sendNotify() {
       }
       return;
     }
-    Serial.printf("[ayn] notify failed (attempt %d): %d %s\n", attempt, code, body.c_str());
+    Serial.printf("[ayn] notify failed (attempt %d): %d %s\n", attempt, code, code > 0 ? body.c_str() : HTTPClient::errorToString(code).c_str());
+    tls.stop();
     if (code > 0) break;  // the server answered; trying again will not help
     delay(400);
   }
@@ -278,10 +301,10 @@ void render(unsigned long now) {
         return;
       }
       break;
-    case FX_ACK:  // one green flash that fades out
-      if (t < 1600) {
-        float level = t < 250 ? (float)t / 250 : 1.0f - (float)(t - 250) / 1350;
-        fill(rgb(0, 255, 60, level));
+    case FX_ACK:  // ten green blinks, then back to the intake colour
+      if (t < ACK_BLINKS * ACK_BLINK_MS) {
+        bool on = (t % ACK_BLINK_MS) < ACK_BLINK_MS * 6 / 10;
+        fill(on ? rgb(0, 255, 60, 1.0f) : 0);
         ring.show();
         return;
       }

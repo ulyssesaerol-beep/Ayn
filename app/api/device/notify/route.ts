@@ -20,7 +20,8 @@ export async function POST(request: Request) {
 
   // Without the shared clock, page for the current hour (the start of the
   // scenario) rather than refusing: the button should always do something.
-  const hour = (await sharedHour()) ?? 0
+  const clock = await sharedHour()
+  const hour = 'hour' in clock ? clock.hour : 0
   const { topTrain } = consoleState(hour)
   const result = await sendDispatch(topTrain, hour, 'console')
 

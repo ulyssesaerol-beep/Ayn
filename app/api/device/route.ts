@@ -25,14 +25,9 @@ export async function GET(request: Request) {
   const denied = checkDevice(request)
   if (denied) return denied
 
-  const hour = await sharedHour()
-  if (hour === null) {
-    return Response.json(
-      { error: 'Supabase is not set up, so the console cannot see the dashboard clock.' },
-      { status: 503 },
-    )
-  }
-  const state = consoleState(hour)
+  const clock = await sharedHour()
+  if ('error' in clock) return Response.json({ error: clock.error }, { status: 503 })
+  const state = consoleState(clock.hour)
 
   let dispatch = null
   const db = supabaseAdmin()

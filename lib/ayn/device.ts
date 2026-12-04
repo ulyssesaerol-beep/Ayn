@@ -32,13 +32,19 @@ function safeEqual(a: string, b: string) {
 
 /**
  * The forecast hour every dashboard is showing: the shared `scenario` row the
- * console screen writes as it plays. null when Supabase is not set up.
+ * console screen writes as it plays. Says what is missing when it cannot.
  */
-export async function sharedHour(): Promise<number | null> {
+export async function sharedHour(): Promise<{ hour: number } | { error: string }> {
   const db = supabaseAdmin()
-  if (!db) return null
-  const { data } = await db.from('scenario').select('hour').eq('id', 1).maybeSingle()
-  return typeof data?.hour === 'number' ? data.hour : null
+  if (!db) {
+    return { error: 'Supabase is not set up: add NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in Vercel.' }
+  }
+  const { data, error } = await db.from('scenario').select('hour').eq('id', 1).maybeSingle()
+  if (error) return { error: `Could not read the scenario table (${error.message}). Run supabase/schema.sql.` }
+  if (typeof data?.hour !== 'number') {
+    return { error: 'The scenario table has no clock row yet. Run supabase/schema.sql in the Supabase SQL editor.' }
+  }
+  return { hour: data.hour }
 }
 
 export interface ConsoleState {
