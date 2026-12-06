@@ -40,7 +40,7 @@ export function PlantScreen() {
   const hour = live.hour ?? 0
   const summary = fleetSummary(hour)
   const level = riskStatus(summary.topRisk.risk)
-  const fleetCritical = summary.fleetStatus === 'critical'
+  const fleetCritical = summary.trainsAtRisk > 0
   const clock = formatClock(hour)
 
   // Follow the bloom: show the plant at most risk until someone picks one.
@@ -145,7 +145,7 @@ export function PlantScreen() {
               Intake bloom risk {Math.round(risk * 100)}%
             </p>
           </div>
-          <div className="sr-only" role="status">{fleetCritical ? 'Fleet health critical' : ''}</div>
+          <div className="sr-only" role="status">{fleetCritical ? `${summary.trainsAtRisk} trains at the cleaning limit` : ''}</div>
 
           {/* Plant and camera controls */}
           <div className="absolute right-5 bottom-5 flex flex-col items-end gap-2.5">

@@ -167,7 +167,7 @@
   border: 2px solid var(--critical);
   box-shadow: inset 0 0 7px 2px var(--critical), inset 0 0 18px 3px color-mix(in srgb, var(--critical) 55%, transparent);
   border-radius: inherit;
-  opacity: 0.65;
+  opacity: 0.8;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -181,7 +181,7 @@
     opacity: 0.16;
   }
   50% {
-    opacity: 0.65;
+    opacity: 0.8;
   }
 }
 
