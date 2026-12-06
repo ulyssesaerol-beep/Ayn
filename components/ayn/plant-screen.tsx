@@ -40,6 +40,7 @@ export function PlantScreen() {
   const hour = live.hour ?? 0
   const summary = fleetSummary(hour)
   const level = riskStatus(summary.topRisk.risk)
+  const fleetCritical = summary.fleetStatus === 'critical'
   const clock = formatClock(hour)
 
   // Follow the bloom: show the plant at most risk until someone picks one.
@@ -128,8 +129,11 @@ export function PlantScreen() {
           aria-label={`3D view of ${plant.name}`}
           className="relative min-w-0 flex-1 overflow-hidden rounded-[14px] border bg-stage"
         >
-          <div ref={canvasRef} className="absolute inset-0">
+          <div ref={canvasRef} className="absolute inset-0 isolate">
             <Plant3D plantId={plantId} hour={hour} onSelect={setSelectedId} fill bare view={view.id} viewKey={view.n} />
+            {fleetCritical && (
+              <div aria-hidden className="ayn-plant-critical pointer-events-none absolute inset-0 z-[3]" />
+            )}
           </div>
 
           {/* Plant name and intake risk */}
@@ -142,6 +146,11 @@ export function PlantScreen() {
               <span aria-hidden className={cn('size-2.5 rounded-full', statusBg[riskStatus(risk)])} />
               Intake bloom risk {Math.round(risk * 100)}%
             </p>
+            <div role="status">
+              {fleetCritical && (
+                <p className="mt-2 text-lg font-semibold text-critical">Fleet health critical</p>
+              )}
+            </div>
           </div>
 
           {/* Plant and camera controls */}
