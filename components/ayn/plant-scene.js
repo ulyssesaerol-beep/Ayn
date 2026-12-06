@@ -1123,6 +1123,10 @@ function updateColors(){
   };
   GLOWS.length=0;
   world.traverse(o=>{
+    /* tank bodies keep their own colour; only water, screens and bands show the bloom */
+    const nm=o.name||"";
+    if(nm.indexOf("media_filter_")===0&&nm.indexOf("_cap")<0)return;
+    if(nm.indexOf("cartridge_")===0&&nm.indexOf("_lid")<0&&nm.indexOf("_clamp")<0)return;
     if(o.isMesh&&o.userData&&o.userData.bloom){setColor(o,bcol);glowSet(o,bloom,bcol,bloomSize(o));}
   });
   /* pump-bay bloom particles: density and glow follow chlorophyll at this intake */
@@ -1141,10 +1145,6 @@ function updateColors(){
     if(!grp.userData.train)return;
     const train=SW().trains.find(r2=>r2.id===grp.userData.train);
     const er=SW().elemRisks(train,t);
-    let worst=0;
-    er.elems.forEach(v=>{if(v>worst)worst=v});
-    const rcA=SW().riskRGB(worst);
-    const rc=new THREE.Color(rcA[0],rcA[1],rcA[2]);
     grp.traverse(o=>{
       if(o.isMesh&&o.userData&&o.userData.el){
         const k=er.elems[o.userData.el-1],kcol=SW().riskRGB(k);
@@ -1152,8 +1152,8 @@ function updateColors(){
         glowSet(o,k,kcol,0.42);
       }
       if(o.isMesh&&o.userData&&o.userData.shell){
-        o.material.color.copy(o.userData.base).lerp(rc,0.55);
-        glowSet(o,worst,rcA,0.55);
+        /* vessel shells stay a fixed neutral colour */
+        o.material.color.copy(o.userData.base);
       }
       /* redraw a vessel label only when its colour changes: a canvas redraw
          and texture upload per label per frame is what made playback stutter */
