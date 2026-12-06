@@ -157,26 +157,31 @@
   animation: ayn-ring-pulse 1.4s ease-out infinite;
 }
 
-/* Critical fleet alert inside the dedicated Plant view. */
-.ayn-plant-critical {
-  border: 3px solid var(--critical);
+/* Pulse the viewport frame when fleet health is critical. */
+.ayn-plant-viewport[data-fleet-critical]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  border: 2px solid var(--critical);
+  box-shadow: inset 0 0 7px 2px var(--critical), inset 0 0 18px 3px color-mix(in srgb, var(--critical) 55%, transparent);
   border-radius: inherit;
-  background-color: color-mix(in srgb, var(--critical) 12%, transparent);
-  box-shadow: inset 0 0 64px color-mix(in srgb, var(--critical) 60%, transparent);
+  opacity: 0.65;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .ayn-plant-critical {
-    animation: ayn-plant-critical-pulse 1.8s ease-in-out infinite;
+  .ayn-plant-viewport[data-fleet-critical]::after {
+    animation: ayn-plant-edge-pulse 2.4s ease-in-out infinite;
   }
 }
 
-@keyframes ayn-plant-critical-pulse {
+@keyframes ayn-plant-edge-pulse {
   0%, 100% {
-    opacity: 0.28;
+    opacity: 0.16;
   }
   50% {
-    opacity: 1;
+    opacity: 0.65;
   }
 }
 
