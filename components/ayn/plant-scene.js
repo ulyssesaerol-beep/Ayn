@@ -702,7 +702,7 @@ function buildMediaFilters(){
   [-6,0,6].forEach((z,i)=>{
     const sh=mesh(new THREE.CylinderGeometry(1.5,1.5,5.0,26),dyn(MAT.coated),"media_filter_"+i);
     sh.rotation.z=Math.PI/2;sh.position.set(-5,2.35,z);
-    sh.userData.bloom=true;s.add(sh);
+    sh.userData.bloom=true;sh.material.color.setHex(0xcfd8d6);s.add(sh);
     [-7.35,-2.65].forEach((cx,k)=>{
       const cap=mesh(new THREE.SphereGeometry(1.5,22,12),MAT.paint,"media_filter_"+i+"_cap_"+k);
       cap.scale.set(0.42,1,1);cap.position.set(cx,2.35,z);s.add(cap);
@@ -736,7 +736,7 @@ function buildCartridges(){
   const s=new THREE.Group();s.name="cartridges";world.add(s);
   [-1.2,0.2].forEach((z,i)=>{
     const sh=mesh(new THREE.CylinderGeometry(0.5,0.5,2.2,20),dyn(MAT.coated),"cartridge_"+i);
-    sh.position.set(0.3,2.05,z);sh.userData.bloom=true;s.add(sh);
+    sh.position.set(0.3,2.05,z);sh.userData.bloom=true;sh.material.color.setHex(0xcfd8d6);s.add(sh);
     const lid=mesh(new THREE.SphereGeometry(0.5,20,10,0,Math.PI*2,0,Math.PI/2),MAT.paintLight,"cartridge_"+i+"_lid");
     lid.scale.set(1,0.55,1);lid.position.set(0.3,3.15,z);s.add(lid);
     const clamp=new THREE.Mesh(new THREE.TorusGeometry(0.52,0.045,10,24),MAT.galv,"cartridge_"+i+"_clamp");
