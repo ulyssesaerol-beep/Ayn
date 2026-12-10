@@ -1,8 +1,82 @@
-# Ayn — Algal Bloom Early Warning for Desalination
+# Ayn: algal bloom early warning for desalination plants
 
-A live dashboard for UAE desalination intakes: where the bloom is heading, which
-train fouls first, and an analyst you can talk to. One shared clock in Supabase
-keeps every screen — laptop, phone, projector — on the same forecast hour.
+**Live dashboard: [ayn-pi.vercel.app](https://ayn-pi.vercel.app)** (the home page is public; the dashboard asks for the demo password)
+
+Ayn warns a seawater reverse osmosis (RO) plant when an algal bloom is heading
+for its intake. It forecasts which RO train will reach its cleaning limit first,
+pages the duty crew on Telegram, and tracks who acknowledged. A physical console
+in the control room shows the intake status on a light ring and has a big red
+button to dispatch the crew.
+
+Built for **Tatweer, Track 1: Environment**, with a focus on plants on the Al
+Dhafra coast such as Shuweihat S4.
+
+| | |
+|---|---|
+| ![Console, intake light red](proof/screenshots/console-3-red.png) | ![Crew paged](proof/screenshots/console-4-crew-paged.png) |
+
+- 6 minute walkthrough (10 December check-in): https://www.youtube.com/watch?v=bh6cx6yayTw
+- Project files: https://drive.google.com/drive/folders/1huCG4z7EGji_0Pzo0uXcq5q7JUJyLdiU?usp=sharing
+
+## Why it matters
+
+Algal blooms clog intake screens and foul RO membranes. In 2009 a harmful algal
+bloom forced the Ghaleelah desalination plant in Ras Al Khaimah to shut down for
+up to ten hours a day for several days. Most UAE drinking water comes from
+desalination, and Abu Dhabi is moving most of its capacity to RO, which is more
+sensitive to fouling than thermal plants.
+
+Shuweihat S4 RO in Al Dhafra supplies up to 70 million imperial gallons a day
+(318,225 m³) of drinking water, mainly for the Al Dhafra region (EWEC, 2022). It
+is shown on Ayn's map for reference.
+
+## How it works
+
+1. **Forecast.** A bloom drifts along the coast over 72 hours and each intake
+   gets a risk score.
+2. **Rank.** Every RO train gets a fouling forecast and the trains are ranked by
+   hours until their cleaning limit.
+3. **Heads-up.** When the intake light first turns amber, the crew gets a silent
+   Telegram message. Nobody has to act yet.
+4. **Dispatch.** A person presses the red button on the console, or Notify crew
+   on screen. The crew's phones ring.
+5. **Acknowledge.** A crew member taps Acknowledge. Every screen shows it and
+   the console ring blinks green ten times.
+
+## Screens
+
+| Screen | Link | Used for |
+|--------|------|----------|
+| Home | [/](https://ayn-pi.vercel.app) | Public overview |
+| Dashboard | [/dashboard](https://ayn-pi.vercel.app/dashboard) | Map, forecast, train list, Ask Ayn |
+| Console | [/console](https://ayn-pi.vercel.app/console) | Main control room monitor |
+| Voice | [/voice](https://ayn-pi.vercel.app/voice) | Ask Ayn by voice on a second monitor |
+| Plant | [/plant](https://ayn-pi.vercel.app/plant) | 3D plant view on a third monitor |
+
+All screens follow one shared clock in Supabase, so they always show the same
+forecast hour.
+
+## Hardware console
+
+An ESP32 with a 16-LED ring shows the intake light (green, amber, red), and a
+100 mm red button pages the crew. It polls `/api/device` once a second. Parts
+list, wiring and setup: [docs/CONSOLE.md](docs/CONSOLE.md). Firmware:
+[firmware/ayn-console](firmware/ayn-console).
+
+## For the judges
+
+| Criterion | Where to look |
+|-----------|---------------|
+| Proof | [proof/README.md](proof/README.md): video, screenshots, hardware photos, tester feedback |
+| Novelty | [docs/PRIOR-WORK.md](docs/PRIOR-WORK.md): the Masdar Institute and Bayanat red tide work, and what Ayn adds |
+| Impact on Al Dhafra | Shuweihat S4 on the map; [Why it matters](#why-it-matters) |
+| Sustainability | [docs/SUSTAINABILITY.md](docs/SUSTAINABILITY.md): running costs, who pays, who maintains it |
+| Partnership | [proof/partnership/](proof/partnership/) |
+
+What is real and what is simulated: the demo replays a simulated 72 hour bloom
+scenario with twelve invented trains so it can run on cue. The first prototype
+(`Ayn_ desalination early warning.html`) read real NOAA CoastWatch chlorophyll
+and HYCOM currents. Details under [Honest limits](#honest-limits).
 
 ## Architecture
 
@@ -188,10 +262,6 @@ The Mic needs a secure context: use the Vercel https URL, not a LAN IP.
 
 ## Also in this repo
 
-- [`proof/`](proof/README.md) — evidence for the judges: recording, photos,
-  tester feedback and the partnership reply.
-- [`docs/PRIOR-WORK.md`](docs/PRIOR-WORK.md) — what already exists and how Ayn differs.
-- [`docs/SUSTAINABILITY.md`](docs/SUSTAINABILITY.md) — running costs, who pays, who maintains it.
 - `Ayn_ desalination early warning.html` — the original single-page build (real
   ocean data, in-browser gradient boosting, Three.js RO train).
 - `backend/` — optional FastAPI server (Ollama or Claude, local Whisper) used by
