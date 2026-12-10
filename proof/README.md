@@ -1,0 +1,26 @@
+# Proof
+
+Everything a judge needs to check that Ayn works, in one place.
+
+| Evidence | Where | Status |
+|----------|-------|--------|
+| Recording of the full console loop: forecast, amber light, silent heads-up, red button dispatch, Telegram ring, Acknowledge, ten green blinks | Link here | To do |
+| Photos of the console hardware (riser, ESP32, LED ring, red button, phone stand) | `proof/photos/` | To do |
+| Parts list and wiring | [docs/CONSOLE.md](../docs/CONSOLE.md), section 1 | Done |
+| Firmware for the console | [firmware/ayn-console](../firmware/ayn-console) | Done |
+| Real satellite data used by the first prototype (NOAA CoastWatch chlorophyll, HYCOM currents) | `Ayn_ desalination early warning.html` | Done |
+| Feedback from three testers, at least one from water, marine science or Al Dhafra | `proof/testers/` | To do |
+| Reply from an Al Dhafra operator or authority | `proof/partnership/` | Waiting |
+
+## What the demo simulates
+
+The dashboard replays a 72 hour bloom scenario with twelve invented membrane
+trains, so the demo can be run on cue. The first prototype read real NOAA
+chlorophyll and HYCOM currents. Shuweihat S4 in Al Dhafra is shown on the map
+with its published capacity, but it is not part of the simulation.
+
+## How to add tester feedback
+
+Save each tester's notes as `proof/testers/<first-name>.md` with their role, the
+date, what they tried and what they said. A screenshot of a message is fine too.
+Ask them before putting their name in the repository.

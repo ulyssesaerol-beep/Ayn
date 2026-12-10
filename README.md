@@ -188,6 +188,10 @@ The Mic needs a secure context: use the Vercel https URL, not a LAN IP.
 
 ## Also in this repo
 
+- [`proof/`](proof/README.md) — evidence for the judges: recording, photos,
+  tester feedback and the partnership reply.
+- [`docs/PRIOR-WORK.md`](docs/PRIOR-WORK.md) — what already exists and how Ayn differs.
+- [`docs/SUSTAINABILITY.md`](docs/SUSTAINABILITY.md) — running costs, who pays, who maintains it.
 - `Ayn_ desalination early warning.html` — the original single-page build (real
   ocean data, in-browser gradient boosting, Three.js RO train).
 - `backend/` — optional FastAPI server (Ollama or Claude, local Whisper) used by

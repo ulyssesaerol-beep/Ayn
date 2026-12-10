@@ -4,6 +4,7 @@ import { useId, useMemo } from 'react'
 import {
   HORIZON_HOURS,
   PLANTS,
+  REFERENCE_SITES,
   STATUS_LABEL,
   bloomAt,
   plantRisk,
@@ -61,7 +62,7 @@ export function BloomMap({ hour, bloomFade = 1 }: Props) {
 
   const description = `Bloom at forecast hour ${Math.round(hour)}, drifting south east toward Plant A. ${plants
     .map((p) => `${p.plant.name}, ${p.plant.location}: ${STATUS_LABEL[p.status]}, intake risk ${Math.round(p.risk * 100)} percent.`)
-    .join(' ')}`
+    .join(' ')} ${REFERENCE_SITES.map((r) => `${r.name}, ${r.region}, ${r.capacityMigd} MIGD, shown for reference and not simulated.`).join(' ')}`
 
   return (
     <svg
@@ -160,6 +161,27 @@ export function BloomMap({ hour, bloomFade = 1 }: Props) {
           </text>
         ))}
       </g>
+
+      {REFERENCE_SITES.map((r) => (
+        <g key={r.id}>
+          <rect
+            x={r.x - 6}
+            y={r.y - 6}
+            width="12"
+            height="12"
+            transform={`rotate(45 ${r.x} ${r.y})`}
+            fill="var(--card)"
+            stroke="var(--foreground)"
+            strokeWidth="2"
+          />
+          <text x={r.x - 14} y={r.y + 32} fill="var(--foreground)" fontSize="15" fontWeight="600">
+            {r.name}
+          </text>
+          <text x={r.x - 14} y={r.y + 49} fill="var(--muted-foreground)" fontSize="13" className="tabular-nums">
+            {`${r.region}, ${r.capacityMigd} MIGD, real plant`}
+          </text>
+        </g>
+      ))}
 
       {plants.map(({ plant, risk, status }) => {
         const color = statusVar[status]

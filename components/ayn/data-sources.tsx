@@ -22,6 +22,17 @@ const GROUPS = [
       { name: 'Ocean currents', source: 'HYCOM/NCODA surface currents', date: 'Daily' },
     ],
   },
+  {
+    badge: 'Real plant shown for reference',
+    dot: 'bg-foreground',
+    items: [
+      {
+        name: 'Shuweihat S4 RO, Al Dhafra',
+        source: '70 MIGD (318,225 m³ a day) of drinking water, mainly for Al Dhafra. EWEC RFP announcement, WAM, 3 March 2022',
+        date: 'Not simulated',
+      },
+    ],
+  },
 ]
 
 export function DataSources() {

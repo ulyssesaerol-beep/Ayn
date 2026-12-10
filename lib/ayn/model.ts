@@ -66,6 +66,34 @@ export const PLANTS: Plant[] = [
   { id: 'C', name: 'Plant C', location: 'Gulf of Oman', x: 852, y: 292, baseRisk: 0.06 },
 ]
 
+// Real plants shown on the map for context. They are not part of the simulated
+// scenario: no trains, no risk score, only the published facts and their source.
+export interface ReferenceSite {
+  id: string
+  name: string
+  region: string
+  capacityMigd: number
+  m3PerDay: number
+  operator: string
+  source: string
+  x: number
+  y: number
+}
+
+export const REFERENCE_SITES: ReferenceSite[] = [
+  {
+    id: 'S4',
+    name: 'Shuweihat S4 RO',
+    region: 'Al Dhafra',
+    capacityMigd: 70,
+    m3PerDay: 318225,
+    operator: 'TAQA and GS Inima, water bought by EWEC',
+    source: 'EWEC RFP announcement (WAM, 3 March 2022)',
+    x: 128,
+    y: 378,
+  },
+]
+
 export const TRAINS: TrainSpec[] = [
   { id: 'A1', plant: 'A', dp0: 6.2, baseRate: 0.03, bloomSensitivity: 0.12, capacityMigd: 9, daysSinceClean: 41 },
   { id: 'A2', plant: 'A', dp0: 7.8, baseRate: 0.035, bloomSensitivity: 0.1, capacityMigd: 9, daysSinceClean: 58 },
