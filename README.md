@@ -1,12 +1,15 @@
-# Ayn: algal bloom early warning for desalination plants
+# Ayn | Algal bloom early warning for desalination plants
 
-**Live dashboard: [ayn-pi.vercel.app](https://ayn-pi.vercel.app)** (the home page is public; the dashboard asks for the demo password)
+[Live demo](https://ayn-pi.vercel.app) · [Dashboard](https://ayn-pi.vercel.app/dashboard) · [Three-screen walkthrough](#try-the-three-screen-demo) · [Run locally](#quick-start)
 
-Ayn warns a seawater reverse osmosis (RO) plant when an algal bloom is heading
-for its intake. It forecasts which RO train will reach its cleaning limit first,
-pages the duty crew on Telegram, and tracks who acknowledged. A physical console
-in the control room shows the intake status on a light ring and has a big red
-button to dispatch the crew.
+Ayn helps desalination crews answer three questions. Which intake is in the path
+of a bloom? Which reverse osmosis (RO) train will need cleaning first? How much
+water production could an earlier clean preserve?
+
+The demo follows a **simulated 72-hour bloom** across three UAE plants and
+12 fictional RO trains. Ask a question in English to locate equipment in 3D,
+compare cleaning times, or rehearse a crew response through recovery. The home
+page is public. The interactive screens require the demo password.
 
 Built for **Tatweer, Track 1: Environment**, with a focus on plants on the Al
 Dhafra coast such as Shuweihat S4.
@@ -15,8 +18,47 @@ Dhafra coast such as Shuweihat S4.
 |---|---|
 | ![Console, intake light red](proof/screenshots/console-3-red.png) | ![Crew paged](proof/screenshots/console-4-crew-paged.png) |
 
-- 6 minute walkthrough (10 December check-in): https://www.youtube.com/watch?v=bh6cx6yayTw
-- Project files: https://drive.google.com/drive/folders/1huCG4z7EGji_0Pzo0uXcq5q7JUJyLdiU?usp=sharing
+[Six-minute walkthrough from the 10 December check-in](https://www.youtube.com/watch?v=bh6cx6yayTw) · [Project files](https://drive.google.com/drive/folders/1huCG4z7EGji_0Pzo0uXcq5q7JUJyLdiU?usp=sharing)
+
+## Try the three-screen demo
+
+Open these pages in separate windows of the same browser. One monitor per
+window works best. For a single screen, use the [dashboard](https://ayn-pi.vercel.app/dashboard).
+
+| Screen | What to try |
+| --- | --- |
+| [Console](https://ayn-pi.vercel.app/console) | Move the forecast timeline, compare cleaning times and follow an incident. |
+| [Voice](https://ayn-pi.vercel.app/voice) | Press Space to speak in English, type a question or select a suggested prompt. |
+| [Plant](https://ayn-pi.vercel.app/plant) | Watch the camera pause its tour, switch plants and outline the selected equipment. Choose **Resume tour** to return to automatic tracking. |
+
+1. On **Voice**, ask “Show me the pump at Plant B.” Look for the highlighted pump on **Plant**.
+2. On **Console**, drag the timeline to **+72 h**, when A3 has reached the cleaning limit.
+3. Ask “What if we delay cleaning A3 by six hours?” **Plant** highlights A3 and **Console** opens the water impact comparison. Move the delay slider to see how the result changes.
+4. Close the comparison and select **Run drill** on **Console**. Advance through acknowledgement, inspection, intervention and recovery. Download the incident report before exiting the drill.
+
+> **For rehearsals**, use **Run drill** to simulate the response without contacting the crew.
+> With Telegram enabled, playing the forecast can send a real silent heads-up.
+> **Page from screen**, **Notify crew** and the physical red button send real crew alerts.
+
+## What the water estimates mean
+
+Open **What if? · Water impact** on the console or **Compare scenarios** on the
+dashboard. Both options use the same forecast snapshot, so playback can continue
+without changing the comparison. The simulator leaves the shared forecast unchanged.
+
+| Measure | How Ayn estimates it |
+| --- | --- |
+| Downtime | A two-hour clean plus one recovery hour for each hour past the 15% pressure-drop limit, capped at six extra hours. |
+| Output at risk | Train capacity in million imperial gallons per day (MIGD) × 4,546.09 ÷ 24 × downtime in hours, giving cubic metres. |
+| Household equivalent | Lost output divided by an assumed 1.5 m³ per household per day. |
+| Financial exposure | Lost output valued at AED 4 per m³. |
+| Output preserved | Estimated loss with a delayed clean minus estimated loss with an immediate clean. |
+
+The model projects pressure drop at the current rate. Early in the replay, both
+choices may finish with the same downtime because neither crosses the limit.
+**Edit assumptions** changes capacity, water value, household demand and cleaning
+or recovery times for the current comparison. These figures illustrate potential
+losses. They are not measured savings or operating instructions.
 
 ## Why it matters
 
@@ -30,135 +72,99 @@ Shuweihat S4 RO in Al Dhafra supplies up to 70 million imperial gallons a day
 (318,225 m³) of drinking water, mainly for the Al Dhafra region (EWEC, 2022). It
 is shown on Ayn's map for reference.
 
-## How it works
+## How the crew responds
 
-1. **Forecast.** A bloom drifts along the coast over 72 hours and each intake
-   gets a risk score.
-2. **Rank.** Every RO train gets a fouling forecast and the trains are ranked by
-   hours until their cleaning limit.
-3. **Heads-up.** When the intake light first turns amber, the crew gets a silent
-   Telegram message. Nobody has to act yet.
-4. **Dispatch.** A person presses the red button on the console, or Notify crew
-   on screen. The crew's phones ring.
-5. **Acknowledge.** A crew member taps Acknowledge. Every screen shows it and
-   the console ring blinks green ten times.
+The console ranks trains by time to their cleaning limit. The intake light
+separately tracks bloom risk. A person decides whether to dispatch the crew.
 
-## Screens
+| Stage | Crew action | ESP32 ring with updated firmware |
+| --- | --- | --- |
+| Crew paged | Press the red button or page from the app. | White moving light |
+| Crew acknowledged | Tap **Acknowledge** in Telegram. | Ten green blinks, then blue moving light |
+| Inspection started | Tap **Start inspection**. | Cyan moving light |
+| Intervention completed | Tap **Complete intervention**. | Violet moving light |
+| Recovery verified | Tap **Verify recovery**. | Green moving light |
 
-| Screen | Link | Used for |
-|--------|------|----------|
-| Home | [/](https://ayn-pi.vercel.app) | Public overview |
-| Dashboard | [/dashboard](https://ayn-pi.vercel.app/dashboard) | Map, forecast, train list, Ask Ayn |
-| Console | [/console](https://ayn-pi.vercel.app/console) | Main control room monitor |
-| Voice | [/voice](https://ayn-pi.vercel.app/voice) | Ask Ayn by voice on a second monitor |
-| Plant | [/plant](https://ayn-pi.vercel.app/plant) | 3D plant view on a third monitor |
+Each Telegram step updates the original message and records who acted and when.
+The console shows elapsed time and offers a downloadable report after the crew
+confirms recovery. The ring's base colour continues to show intake risk.
 
-All screens follow one shared clock in Supabase, so they always show the same
-forecast hour.
-
-## Hardware console
-
-An ESP32 with a 16-LED ring shows the intake light (green, amber, red), and a
-100 mm red button pages the crew. It polls `/api/device` once a second. Parts
-list, wiring and setup: [docs/CONSOLE.md](docs/CONSOLE.md). Firmware:
-[firmware/ayn-console](firmware/ayn-console).
+See the [console guide](docs/CONSOLE.md) for parts, wiring, firmware and rehearsal
+instructions. The [ESP32 sketch](firmware/ayn-console/ayn-console.ino) polls
+`/api/device` once a second.
 
 ## For the judges
 
 | Criterion | Where to look |
 |-----------|---------------|
-| Proof | [proof/README.md](proof/README.md): video, screenshots, hardware photos, tester feedback |
-| Novelty | [docs/PRIOR-WORK.md](docs/PRIOR-WORK.md): the Masdar Institute and Bayanat red tide work, and what Ayn adds |
-| Impact on Al Dhafra | Shuweihat S4 on the map; [Why it matters](#why-it-matters) |
-| Sustainability | [docs/SUSTAINABILITY.md](docs/SUSTAINABILITY.md): running costs, who pays, who maintains it |
+| Proof | [proof/README.md](proof/README.md) for walkthrough, screenshots and evidence checklist |
+| Novelty | [docs/PRIOR-WORK.md](docs/PRIOR-WORK.md) for the Masdar Institute and Bayanat red tide work, and what Ayn adds |
+| Impact on Al Dhafra | [Shuweihat S4](#why-it-matters) and [water estimates](#what-the-water-estimates-mean) |
+| Sustainability | [docs/SUSTAINABILITY.md](docs/SUSTAINABILITY.md) for running costs, who pays, who maintains it |
 | Partnership | [proof/partnership/](proof/partnership/) |
 
-What is real and what is simulated: the demo replays a simulated 72 hour bloom
-scenario with twelve invented trains so it can run on cue. The first prototype
-(`Ayn_ desalination early warning.html`) read real NOAA CoastWatch chlorophyll
-and HYCOM currents. Details under [Honest limits](#honest-limits).
+## Quick start
+
+Use Node.js 24 or newer for the app and test scripts. From the repository root, run
+
+```bash
+npm install
+npm run dev
+```
+
+Open [Console](http://localhost:3000/console), [Plant](http://localhost:3000/plant)
+and [Voice](http://localhost:3000/voice) in the same browser. Without service keys,
+you can type the two example prompts above, compare cleaning times and run a drill.
+Local windows share the clock and focus through browser storage events.
+
+### Optional services
+
+Copy the settings you need from [`.env.example`](.env.example) into `.env.local`
+and restart the development server after changing them.
+
+| Feature | Setup |
+| --- | --- |
+| Microphone and general questions | Add `GROQ_API_KEY`. Use localhost or HTTPS and allow microphone access. |
+| Shared clock and focus across devices | Run [schema.sql](supabase/schema.sql) and set the two public Supabase variables. Use the same project on all screens and enable Realtime broadcast. |
+| Simulated reading updates | Add the server-side service role key and run `npm run live` in a second terminal. This advances the shared clock and writes readings. |
+| Telegram and incident history | Run [notifications.sql](supabase/notifications.sql) and follow [Notify crew](#notify-crew). |
+| Physical console | Configure `AYN_DEVICE_TOKEN` and flash the [firmware](firmware/ayn-console) using the [console guide](docs/CONSOLE.md). |
+
+### Checks
+
+```bash
+node --test scripts/test-operations.mjs
+npx tsc --noEmit
+npm run build
+```
+
+The tests cover voice targeting, water estimates and incident progression with
+mocked Telegram and Supabase requests. See [DEMO.md](DEMO.md) for the shared
+forecast walkthrough.
 
 ## Architecture
 
-```
-┌──────────────────────────────────────────────────────────────┐
-│  Next.js dashboard (App Router, client components)           │
-│  ├── Realtime ← Supabase postgres_changes                    │
-│  │     ├── scenario        the shared forecast hour          │
-│  │     └── train_readings  live pressure drop + metrics      │
-│  ├── REST → /api/ask         Groq gpt-oss-120b               │
-│  ├── REST → /api/transcribe  Groq whisper-large-v3           │
-│  ├── lib/ayn/model.ts        deterministic fallback          │
-│  └── Plant view              Three.js, 12 trains, 3 plants   │
-└───────────────────────┬──────────────────────────────────────┘
-                        │ realtime + REST
-┌───────────────────────▼──────────────────────────────────────┐
-│  Supabase (Postgres + Realtime)                              │
-│  ├── scenario         id = 1, hour 0–72, updated_at          │
-│  ├── train_readings   (train_id, hour) → ΔP + 7 metrics      │
-│  └── publication      supabase_realtime                      │
-└──────────────────────────────────────────────────────────────┘
-```
-
-## Quick Start
-
-```bash
-# 1. Install
-npm install
-
-# 2. Ask Ayn (optional — the dashboard runs without it)
-#    free key: https://console.groq.com/keys
-echo "GROQ_API_KEY=gsk_..." >> .env.local
-
-# 3. Run
-npm run dev        # http://localhost:3000 (home) → /dashboard
-
-# 4. Supabase live mode (optional)
-#    run supabase/schema.sql in the SQL editor, then add the three
-#    Supabase vars from .env.example to .env.local
-npm run live       # auto-advance 1 h every 4 s
-```
-
-> Every feature works without Supabase or Groq — the dashboard falls back to the
-> simulated model in `lib/ayn/model.ts`.
-
-## Live demo
-
-The `scenario` row is the clock. Any device can move it; every other device
-follows over realtime.
-
-| Action | Device |
-|--------|--------|
-| Drag the timeline | laptop — writes `scenario.hour` |
-| Follow the clock | phone — automatic, no refresh |
-| Ask a question at that hour | phone — Ask Ayn uses the shared hour |
-| Push a reading | Supabase table editor → `train_readings` |
-| Auto-advance | `npm run live` (optional) |
-
-Step-by-step run sheet: [`DEMO.md`](DEMO.md).
-
-**Private demo.** When `AYN_DEMO_PASSWORD` is set, the home page stays public and the dashboard asks for it on the first visit on each device and a signed httpOnly cookie keeps that device unlocked for 30 days. The gate also covers `/api/*`, so the assistant cannot be used without it.
+- **Next.js and Three.js** render the dashboard and three linked screens.
+  [Focus routing](lib/ayn/focus.ts) sends a plant and equipment target, forecast
+  hour and optional comparison through local storage events and Supabase
+  Realtime broadcast. Audio and transcripts stay out of the focus messages.
+- **Supabase** stores the shared clock, train readings and incident records.
+  The console and dashboard drive the clock. Voice and Plant follow it.
+- **Forecast and impact models** run in [model.ts](lib/ayn/model.ts) and
+  [impact.ts](lib/ayn/impact.ts). A language model is unnecessary for the calculations.
+- **Telegram and ESP32** use server routes for dispatch and response tracking.
+  The device reads the latest dispatch for ten minutes.
 
 ## Forecasting model
 
-| Stage | Component | Role |
-|-------|-----------|------|
-| 1 | **Bloom drift** | Chlorophyll patch position and per-intake risk over 72 h |
-| 2 | **Fouling** | ΔP rises with organic load, temperature and days since clean |
-| 3 | **Train state** | Hours to the 15% cleaning limit → health + status |
-| 4 | **Fleet** | KPIs, ranked trains, recommendation, alert feed |
+A simulated chlorophyll patch drifts along the UAE coast over 72 hours. Each
+intake receives a risk score between 0 and 1. Each train's pressure drop rises
+at its base rate plus its bloom sensitivity multiplied by intake risk.
+Readings from `train_readings` override the simulated values for covered hours.
 
-**Bloom drift** — a stylised patch travels along the UAE coast; each intake gets a
-0–1 risk that peaks as the patch passes. It drives the map, the 3D intake
-colours and every train's fouling rate.
-
-**Fouling** — `pressureDropAt()` integrates base rate + bloom sensitivity ×
-intake risk, so any hour is reproducible everywhere. Live rows in
-`train_readings` replace the curve for the hours they cover; the rest keep
-forecasting.
-
-**Status** — `critical` at or past 15% ΔP, `watch` if the limit is reached inside
-the 72 h horizon, `healthy` otherwise. The train list ranks by hours-to-limit.
+A train is **critical** at a pressure drop of 15% above its clean baseline,
+on **watch** if the current rate would take it to the limit within 72 hours,
+and **healthy** otherwise. The list ranks trains by estimated time to the limit.
 
 ## Ask Ayn
 
@@ -169,10 +175,14 @@ the 72 h horizon, `healthy` otherwise. The train list ranks by hours-to-limit.
 | 3 | `openai/gpt-oss-120b` | Answers from the numbers on screen |
 | 4 | Browser speech | Speaks the answer |
 
-The panel sends the question plus a snapshot of the current hour (fleet KPIs,
-ranked trains, intake risk) to `/api/ask`, so answers always match what is on
-screen. Override the models with `GROQ_CHAT_MODEL`, `GROQ_STT_MODEL` and
-`GROQ_CORRECT_MODEL`.
+For general questions, the app sends the question and a snapshot of fleet
+metrics, train rankings and intake risk to `/api/ask`. Override the default
+models with `GROQ_CHAT_MODEL`, `GROQ_STT_MODEL` and `GROQ_CORRECT_MODEL`.
+
+On **Voice**, a named train takes priority. For broader questions, Ayn can use
+the answer to select a train or equipment such as intake screens, filters,
+pumps and the brine outfall. A highlight identifies one model component at a
+time. It does not indicate an independent sensor reading.
 
 ## API
 
@@ -183,29 +193,18 @@ screen. Override the models with `GROQ_CHAT_MODEL`, `GROQ_STT_MODEL` and
 | GET | `/api/health` | Which Groq models are configured |
 | GET | `/api/notify` | Whether Telegram alerts and tracking are configured |
 | POST | `/api/notify` | Page the crew for a train (`dispatch`) or send the automatic heads-up (`warning`) |
-| GET | `/api/notify/setup` | One-time Telegram setup: lists chats, sets the webhook |
-| POST | `/api/telegram` | Telegram webhook (Acknowledge taps); public, checks Telegram's secret header |
-| GET | `/api/device` | Console ESP32: intake light colour and the latest page; public, checks `AYN_DEVICE_TOKEN` |
-| POST | `/api/device/notify` | Console ESP32: the red button pages the crew; public, checks `AYN_DEVICE_TOKEN` |
+| GET | `/api/notify/setup` | List chats and configure the Telegram webhook |
+| POST | `/api/telegram` | Record crew milestones after checking the Telegram secret header |
+| GET | `/api/device` | Return intake status and the latest dispatch stage with `AYN_DEVICE_TOKEN` |
+| POST | `/api/device/notify` | Page the crew from the console button with `AYN_DEVICE_TOKEN` |
 
 ## Notify crew
 
-Ayn sends two kinds of Telegram message:
+The device playing the forecast sends one silent heads-up per run when the
+intake light first leaves green. A manual page starts the incident workflow.
+A second page within 15 seconds counts as the same press.
 
-- **Heads-up**, automatic. Once per playback run, when the intake light first
-  leaves green, the device driving the clock sends a silent message saying the
-  bloom is on its way. No Acknowledge button: nobody has to act yet.
-- **Page**, by a person. The red button on the [Ayn console](docs/CONSOLE.md),
-  or **Notify crew** on the recommendation card, pages the crew for the train
-  at the top of the cleaning list. It rings the phone and has an
-  **Acknowledge** button. Tapping it stamps the page with who acknowledged it,
-  and every open screen shows it within a second. A second page inside 15 s is
-  treated as the same press.
-
-Each screen shows a full-screen moment when a page goes out and when it is
-acknowledged.
-
-Setup (about ten minutes):
+### Telegram setup
 
 1. In Telegram, message **@BotFather**, send `/newbot` and copy the token.
 2. Create a group for the crew and add the bot to it. Send `/chatid` in the group.
@@ -215,28 +214,39 @@ Setup (about ten minutes):
    starts with `-100`) into `TELEGRAM_CHAT_ID`, redeploy, and open
    `/api/notify/setup` once more to point the webhook at the deployment.
 
-Without Supabase the button still sends, but acknowledgements only show in Telegram.
+For existing installations, rerun the current [notifications.sql](supabase/notifications.sql)
+to add the `progress` JSONB column. Without Supabase, Telegram can still deliver
+a page and show acknowledgement, but the full incident timeline requires tracking.
 
 ## Data model
 
 | Table | Key | Columns |
 |-------|-----|---------|
 | `scenario` | `id = 1` | `hour` (0–72), `playing`, `updated_at` |
-| `notifications` | `id` | `kind`, `train_id`, `plant_id`, `hour`, `message`, `sent_at`, `delivered`, `acknowledged_at`, `acknowledged_by` |
+| `notifications` | `id` | `kind`, `train_id`, `plant_id`, `hour`, `message`, `sent_at`, `delivered`, `acknowledged_at`, `acknowledged_by`, `progress`, `source` |
 | `train_readings` | `(train_id, hour)` | `pressure_drop`, `feed_pressure`, `permeate_flow`, `salt_rejection`, `energy_use`, `sdi`, `days_since_clean` |
 
-Reads are public (RLS select). The clock row is writable with the anon key so a
-phone can follow a laptop; readings are written with the service role by the
-simulator or by hand in the table editor. Full SQL:
-[`supabase/schema.sql`](supabase/schema.sql).
+The demo permits public reads of these tables and anonymous updates to the
+shared clock. Only use fictional data and a dedicated demo crew account.
+See [schema.sql](supabase/schema.sql) and [notifications.sql](supabase/notifications.sql)
+for the access policies.
 
 ## Deployment
 
-Vercel needs no configuration beyond env vars:
+The [Vercel configuration](vercel.json) routes the Next.js frontend and FastAPI
+backend. From a checkout linked to the intended Vercel project, run
+`vercel --prod` to publish. Apply the Supabase scripts separately and reflash
+the ESP32 when the sketch changes.
+
+With `AYN_DEMO_PASSWORD` set, the home page stays public and a signed cookie
+unlocks the interactive screens for 30 days. The Telegram webhook and device
+routes use their own credentials.
+
+### Environment variables
 
 | Variable | Where | Purpose |
 |----------|-------|---------|
-| `AYN_DEMO_PASSWORD` | Vercel + `.env.local` | Password gate; unset means the site is open |
+| `AYN_DEMO_PASSWORD` | Vercel + `.env.local` | Enable the demo password gate |
 | `AYN_SESSION_SECRET` | Vercel + `.env.local` | Signs the 30-day session cookie (defaults to the password) |
 | `GROQ_API_KEY` | Vercel + `.env.local` | Ask Ayn chat, Mic, correction |
 | `NEXT_PUBLIC_SUPABASE_URL` | Vercel + `.env.local` | Realtime project URL |
@@ -246,19 +256,16 @@ Vercel needs no configuration beyond env vars:
 | `TELEGRAM_CHAT_ID` | Vercel + `.env.local` | The crew group the bot posts to |
 | `AYN_DEVICE_TOKEN` | Vercel + the console firmware's `secrets.h` | Lets the console ESP32 call `/api/device` |
 
-The Mic needs a secure context: use the Vercel https URL, not a LAN IP.
-
 ## Honest limits
 
-- Plant telemetry is simulated; the fouling curves are a teaching model, not a
-  calibrated one.
-- The bloom advection is stylised. The original single-page version
-  (`Ayn_ desalination early warning.html`) used real NOAA chlorophyll and HYCOM
-  current snapshots.
-- Output-at-risk and fleet health are rough estimates.
-- The password gate keeps the dashboard private, but the Supabase anon key is
-  public by design: someone who extracts it could still write the scenario row.
-  Demo-grade, not production auth.
+- The 72-hour replay uses a stylised bloom and simulated telemetry. Shuweihat S4
+  is a reference point on the map. The demo does not monitor its operations.
+- The first prototype used NOAA CoastWatch chlorophyll and HYCOM current
+  snapshots. The current replay does not ingest a live satellite feed.
+- The fouling and downtime models have not been calibrated against plant data.
+  Recovery is confirmed by a crew member. Ayn does not control plant equipment.
+- The demo password protects the app screens. Supabase's public read policies
+  and shared clock still require tighter access controls before operational use.
 
 ## Also in this repo
 
