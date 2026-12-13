@@ -1,5 +1,7 @@
 'use client'
 
+import { focusLabel, publishFocus, resolveFocus, type Focus } from '@/lib/ayn/focus'
+import { simulationAnswer } from '@/lib/ayn/impact'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { useSpeech } from './use-speech'
 import {
@@ -117,8 +119,11 @@ export function forSpeech(text: string) {
  * Ask Ayn: questions by text or voice, answered from the forecast at `hour`,
  * optionally read aloud. Shared by the dashboard panel and the voice screen.
  */
-export function useAskAyn(hour: number, options: { speakAnswers?: boolean } = {}) {
+export function useAskAyn(hour: number, options: { speakAnswers?: boolean; linkPlant?: boolean } = {}) {
   const [text, setText] = useState('')
+  const lastFocus = useRef<Focus | undefined>(undefined)
+  const currentHour = useRef(hour)
+  useEffect(() => { currentHour.current = hour }, [hour])
   const [exchanges, setExchanges] = useState<Exchange[]>(() => [seedExchange(hour)])
   const [mic, setMic] = useState<MicState>('idle')
   const [health, setHealth] = useState<AskHealth | null>(null)
@@ -209,7 +214,22 @@ export function useAskAyn(hour: number, options: { speakAnswers?: boolean } = {}
     setText('')
     setStatus({ tone: 'hint', text: 'Ayn is checking the numbers on screen.' })
     try {
-      const answer = await askAyn(q, hour, history)
+      const at = currentHour.current
+      const prior = lastFocus.current
+      const initial = resolveFocus(q, '', at, prior)
+      const train = rankedTrains(at).find(t => t.id === initial?.target)
+      const show = (focus: Focus) => {
+        lastFocus.current = focus
+        if (options.linkPlant) publishFocus(focus)
+      }
+      if (initial) show(initial)
+      const answer = initial?.delay !== undefined && train
+        ? simulationAnswer(train, initial.delay)
+        : initial && /^(please )?(show|highlight|focus|zoom|take me)\b/i.test(q)
+          ? 'Showing ' + (initial.target ? focusLabel(initial.target) + ' at ' : '') + 'Plant ' + initial.plant + '.'
+          : await askAyn(q, at, history)
+      const resolved = resolveFocus(q, answer, at, prior)
+      if (resolved && (resolved.target !== initial?.target || resolved.plant !== initial?.plant)) show(resolved)
       setExchanges((prev) => prev.map((e) => (e.id === id ? { ...e, answer } : e)))
       setStatus({ tone: 'hint', text: 'Answer ready. Ask a follow up any time.' })
       if (speakAnswers) speak(forSpeech(answer), voice)

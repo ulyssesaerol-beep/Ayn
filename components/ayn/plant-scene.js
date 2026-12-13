@@ -1571,6 +1571,7 @@ let tPrev=0,skPh=0;
 })(0);
 
     /* ============ handle for the React wrapper ============ */
+    let marker = null
     const api = {
       update() {
         if (!curPlant) return
@@ -1581,6 +1582,30 @@ let tPrev=0,skPh=0;
         updateColors()
         applyCutaway()
         buildLabelAnchors()
+      },
+      focus(target) {
+        if (marker) {
+          scene.remove(marker)
+          marker.geometry.dispose()
+          marker.material.dispose()
+          marker = null
+        }
+        if (!target) return
+        setOutlines([])
+        selTrain = null
+        const group = vessels.children.find(g => g.userData.train === target)
+        const part = HS.find(h => h.key === target)
+        const box = group ? new THREE.Box3().setFromObject(group.userData.shell) : biggestUnit(part?.targets || [])
+        if (!box || box.isEmpty()) return
+        const center = box.getCenter(new THREE.Vector3())
+        const radius = Math.max(13, box.getSize(new THREE.Vector3()).length() * 1.85)
+        marker = new THREE.Box3Helper(box.expandByScalar(0.18), 0x49ffe1)
+        marker.material.depthTest = false
+        marker.material.transparent = true
+        marker.renderOrder = 100
+        scene.add(marker)
+        userMoved = true
+        flyTo(group ? -0.45 : -0.8, group ? 0.72 : 1.05, radius, center.toArray())
       },
       setView(preset) {
         if (preset === 'overview') {
@@ -1596,6 +1621,7 @@ let tPrev=0,skPh=0;
         }
       },
       dispose() {
+        api.focus()
         mounted = false
         cancelAnimationFrame(rafId)
         resizeObs.disconnect()

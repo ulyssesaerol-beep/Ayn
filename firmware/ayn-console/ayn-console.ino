@@ -47,6 +47,7 @@ enum Light { LIGHT_UNKNOWN, LIGHT_GREEN, LIGHT_AMBER, LIGHT_RED };
 
 Light light = LIGHT_UNKNOWN;
 String dispatchId = "";      // latest page the server reported
+int incidentStage = 0;
 bool dispatchAcked = false;  // has it been acknowledged
 unsigned long lastGoodPoll = 0;
 unsigned long lastPoll = 0;
@@ -195,6 +196,7 @@ void poll() {
 
   JsonVariant d = doc["dispatch"];
   if (d.isNull()) {
+    incidentStage = 0;
     dispatchId = "";
     dispatchAcked = false;
   } else {
@@ -205,6 +207,7 @@ void poll() {
       Serial.printf("[ayn] acknowledged by %s\n", (const char*)(d["by"] | "the crew"));
       startEffect(FX_ACK);
     }
+    incidentStage = d["stage"] | 0;
     dispatchId = id;
     dispatchAcked = acked;
   }
@@ -345,6 +348,10 @@ void render(unsigned long now) {
 
   // Paged, nobody has acknowledged yet: a white comet circles over the light.
   if (dispatchId.length() > 0 && !dispatchAcked) comet(now, 1200, 255, 255, 255);
+  else if (incidentStage == 1) comet(now, 2000, 100, 160, 255);
+  else if (incidentStage == 2) comet(now, 1100, 20, 210, 255);
+  else if (incidentStage == 3) comet(now, 1600, 210, 120, 255);
+  else if (incidentStage == 4) comet(now, 2400, 20, 255, 100);
 
   ring.show();
 }

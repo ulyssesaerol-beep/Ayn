@@ -32,6 +32,7 @@ create table if not exists public.notifications (
 
 -- Upgrades a table made by an earlier version of this file.
 alter table public.notifications add column if not exists source text;
+alter table public.notifications add column if not exists progress jsonb not null default '[]'::jsonb;
 alter table public.notifications drop constraint if exists notifications_kind_check;
 alter table public.notifications
   add constraint notifications_kind_check check (kind in ('warning', 'dispatch', 'auto', 'manual'));

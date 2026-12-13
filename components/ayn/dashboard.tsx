@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useAynSession } from '@/lib/ayn/use-ayn-session'
+import { ImpactPanel } from './impact-panel'
 import { AlertFeed } from './alert-feed'
 import { AskPanel } from './ask-panel'
 import { CrewMoments } from './crew-moments'
@@ -43,6 +44,7 @@ export function Dashboard() {
           live={live.enabled ? { connected: live.connected } : undefined}
         />
         <KpiStrip summary={summary} loading={false} />
+        <ImpactPanel hour={hour} />
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
           <div className="flex flex-col gap-6">

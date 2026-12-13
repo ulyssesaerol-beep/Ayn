@@ -18,8 +18,8 @@ const STAGE_H = 1080
 const SUGGESTIONS = [
   'Which train should we clean first?',
   'When will the bloom reach Plant A?',
-  'How is B2 doing?',
-  'What should the crew do now?',
+  'Show me the pump at Plant B',
+  'What if we delay cleaning A3 by 6 hours?',
 ]
 
 type Phase = 'idle' | 'listening' | 'transcribing' | 'thinking' | 'speaking'
@@ -45,7 +45,7 @@ export function VoiceScreen() {
   const clock = formatClock(hour)
   const scale = useStageScale()
 
-  const ask = useAskAyn(hour, { speakAnswers: true })
+  const ask = useAskAyn(hour, { speakAnswers: true, linkPlant: true })
   const { mic, thinking, speaking, toggleMic, stopSpeaking, prime, speakAnswers } = ask
   const phase: Phase =
     mic === 'listening'
@@ -153,7 +153,7 @@ export function VoiceScreen() {
                   {latest.error}
                 </p>
               ) : latest.answer ? (
-                <p className="mt-6 line-clamp-5 text-[46px] leading-[1.2] font-semibold tracking-tight text-balance">
+                <p className="mt-6 line-clamp-5 text-[40px] leading-[1.2] font-semibold tracking-tight text-balance">
                   {latest.answer}
                 </p>
               ) : (

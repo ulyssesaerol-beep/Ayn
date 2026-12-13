@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 interface SceneHandle {
   update: () => void
   setPlant: (id: PlantId) => void
+  focus: (target?: string) => void
   setView: (preset: 'overview' | 'vessels' | 'intake' | 'pump') => void
   dispose: () => void
 }
@@ -31,6 +32,7 @@ interface Props {
   /** Fly the camera to this preset whenever `viewKey` changes. */
   view?: PlantViewPreset
   viewKey?: number
+  target?: string
 }
 
 const PLANT_LABEL: Record<PlantId, string> = {
@@ -39,7 +41,7 @@ const PLANT_LABEL: Record<PlantId, string> = {
   C: 'Plant C, Gulf of Oman',
 }
 
-export function Plant3D({ plantId, hour, onSelect, fill = false, bare = false, view, viewKey }: Props) {
+export function Plant3D({ plantId, hour, onSelect, fill = false, bare = false, view, viewKey, target }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const handleRef = useRef<SceneHandle | null>(null)
   // The scene keeps a reference to this object, so it is mutated in place: the
@@ -115,8 +117,9 @@ export function Plant3D({ plantId, hour, onSelect, fill = false, bare = false, v
 
   useEffect(() => {
     if (status !== 'ready' || !view) return
-    handleRef.current?.setView(view)
-  }, [status, view, viewKey])
+    handleRef.current?.focus(target)
+    if (!target) handleRef.current?.setView(view)
+  }, [status, view, viewKey, target, plantId])
 
   return (
     <div className={cn('relative', fill && 'size-full')}>

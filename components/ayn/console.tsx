@@ -1,7 +1,9 @@
 'use client'
 
+import { IncidentPanel, drillRow } from './incident-panel'
+import { ImpactPanel } from './impact-panel'
 import { Bell, Check, Maximize, Pause, Play, RotateCcw, Send } from 'lucide-react'
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Slider } from '@/components/ui/slider'
 import { HORIZON_HOURS, STATUS_LABEL, formatClock, formatHours, type Status } from '@/lib/ayn/model'
 import { useAynSession } from '@/lib/ayn/use-ayn-session'
@@ -34,10 +36,17 @@ export function Console() {
   const scale = useStageScale()
   const clockNow = formatClock(s.hour)
 
+  const [drill, setDrill] = useState<ReturnType<typeof drillRow>>()
+  const [hidden, setHidden] = useState('')
+  const dispatch = s.crew.latestDispatch
+  const incident = dispatch && hidden !== dispatch.id ? dispatch : drill
+  useEffect(() => {
+    if (dispatch) setDrill(undefined)
+  }, [dispatch?.id])
   const { controls } = s
   const onKey = useCallback(
     (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLElement && e.target.closest('input, textarea, [role="slider"]')) return
+      if (e.target instanceof HTMLElement && e.target.closest('dialog, button, input, textarea, [role="slider"]')) return
       if (e.code === 'Space') {
         e.preventDefault()
         controls.toggle()
@@ -74,7 +83,7 @@ export function Console() {
               عين
             </span>
             <span aria-hidden className="mx-2 h-8 w-px bg-border" />
-            <span className="text-xl text-muted-foreground">Bloom early warning · control room</span>
+            <ImpactPanel hour={s.hour} consoleMode incidentId={incident?.id} />
           </div>
 
           <IntakeLight level={level} summary={s.summary} size="console" />
@@ -140,6 +149,9 @@ export function Console() {
           </section>
 
           <div className="flex w-[600px] shrink-0 flex-col gap-6">
+            {incident ? <IncidentPanel key={incident.id} row={incident}
+              advance={incident === drill ? setDrill : undefined}
+              close={() => { setHidden(incident.id); setDrill(undefined) }} /> : <>
             {/* Recommendation */}
             <section
               aria-live="polite"
@@ -164,7 +176,10 @@ export function Console() {
               </div>
             </section>
 
-            <CrewCard session={s} />
+            <CrewCard session={s} onIncident={() => {
+              if (dispatch) setHidden('')
+              else setDrill(drillRow(s.top.id, s.hour))
+            }} />
 
             {/* Next to clean */}
             <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] border bg-card px-7 pt-4 pb-1">
@@ -180,6 +195,7 @@ export function Console() {
                 ))}
               </ol>
             </section>
+            </>}
           </div>
         </div>
 
@@ -221,7 +237,7 @@ export function Console() {
 type Session = ReturnType<typeof useAynSession>
 
 /** Where the crew stands: not paged, paged and waiting, or acknowledged. */
-function CrewCard({ session: s }: { session: Session }) {
+function CrewCard({ session: s, onIncident }: { session: Session; onIncident: () => void }) {
   const { crew } = s
   const row = crew.latestDispatch
   const pending = row ? null : Object.values(crew.pending).sort((a, b) => b.at - a.at)[0]
@@ -283,6 +299,7 @@ function CrewCard({ session: s }: { session: Session }) {
     <section className="rounded-[14px] border bg-card px-7 py-5">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-medium text-muted-foreground">Crew on Telegram</h2>
+        <button onClick={onIncident} className="rounded-full border px-4 py-1 text-base text-primary">{row ? 'View incident' : 'Run drill'}</button>
         {crew.config?.telegram && (
           <button
             type="button"

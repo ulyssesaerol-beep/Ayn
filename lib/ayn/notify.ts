@@ -40,6 +40,7 @@ export interface CrewNotification {
   delivered: boolean
   acknowledged_at: string | null
   acknowledged_by: string | null
+  progress?: import('./incident').Entry[]
 }
 
 export function isTrainId(id: unknown): id is string {

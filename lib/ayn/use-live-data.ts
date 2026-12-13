@@ -81,7 +81,14 @@ export function useLiveData(): LiveControls {
   const ownWrites = useRef(new Map<number, number>())
 
   const writeHour = useCallback((value: number) => {
-    if (!liveConfigured()) return
+    if (!liveConfigured()) {
+      const hour = Math.round(value)
+      if (remoteHour.current !== hour) {
+        remoteHour.current = hour
+        localStorage.setItem('ayn-hour', String(hour))
+      }
+      return
+    }
     // `scenario.hour` is an integer column; playback produces fractions.
     const hour = Math.round(value)
     if (hour === remoteHour.current) return
@@ -100,7 +107,19 @@ export function useLiveData(): LiveControls {
   }, [])
 
   useEffect(() => {
-    if (!liveConfigured()) return
+    if (!liveConfigured()) {
+      const sync = () => {
+        const hour = Number(localStorage.getItem('ayn-hour'))
+        if (Number.isInteger(hour) && hour >= 0 && hour <= 72) {
+          remoteHour.current = hour
+          setState(s => ({ ...s, hour }))
+        }
+      }
+      const listen = (e: StorageEvent) => { if (e.key === 'ayn-hour') sync() }
+      sync()
+      window.addEventListener('storage', listen)
+      return () => window.removeEventListener('storage', listen)
+    }
     const supabase = supabaseBrowser()
     if (!supabase) return
     let cancelled = false

@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { isTrainId } from './notify'
 import type { CrewNotification, NotificationKind, NotificationSource } from './notify'
 import { supabaseBrowser } from './supabase'
 
@@ -127,7 +128,7 @@ export function useCrewNotify() {
     void supabase
       .from('notifications')
       .select(
-        'id, kind, source, train_id, plant_id, hour, message, sent_at, delivered, acknowledged_at, acknowledged_by',
+        '*',
       )
       .gte('sent_at', new Date(Date.now() - RECENT_MS).toISOString())
       .order('sent_at', { ascending: false })
@@ -222,7 +223,7 @@ export function useCrewNotify() {
     events,
     dismiss,
     /** The latest page for any train since the last reset. */
-    latestDispatch: visible.find(isDispatch) ?? null,
+    latestDispatch: visible.find(r => isDispatch(r) && r.delivered && isTrainId(r.train_id)) ?? null,
     /** The latest heads-up since the last reset. */
     latestWarning: visible.find((r) => r.kind === 'warning') ?? null,
   }

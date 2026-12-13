@@ -34,8 +34,9 @@ export async function GET(request: Request) {
   if (db) {
     const { data } = await db
       .from('notifications')
-      .select('id, train_id, acknowledged_at, acknowledged_by')
+      .select('*')
       .eq('kind', 'dispatch')
+      .eq('delivered', true)
       .gte('sent_at', new Date(Date.now() - RECENT_MS).toISOString())
       .order('sent_at', { ascending: false })
       .limit(1)
@@ -44,6 +45,7 @@ export async function GET(request: Request) {
       dispatch = {
         id: row.id as string,
         train: row.train_id as string,
+        stage: row.acknowledged_at ? 1 + (row.progress?.length ?? 0) : 0,
         acked: Boolean(row.acknowledged_at),
         by: (row.acknowledged_by as string | null) ?? null,
       }

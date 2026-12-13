@@ -1,5 +1,7 @@
 'use client'
 
+import { focusLabel, listenFocus, type Focus } from '@/lib/ayn/focus'
+import { compare, number } from '@/lib/ayn/impact'
 import { Pause, Play } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -70,6 +72,27 @@ export function PlantScreen() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const selected = rankedTrains(hour).find((t) => t.id === selectedId) ?? null
 
+  const [focus, setFocus] = useState<Focus>()
+  const focusedTrain = focus && rankedTrains(focus.hour).find(t => t.id === focus.target)
+  const impact = focusedTrain && focus?.delay !== undefined ? compare(focusedTrain, focus.delay) : null
+  const previousTarget = useRef<string | undefined>(undefined)
+  const activeRow = useRef<HTMLLIElement>(null)
+  useEffect(() => {
+    activeRow.current?.scrollIntoView({ block: 'nearest' })
+  }, [focus?.target])
+  useEffect(() => listenFocus(f => {
+    setSelectedId(null)
+    setTouring(false)
+    setFollow(false)
+    setChosen(f.plant)
+    if (!f.preview || previousTarget.current !== f.target) {
+      const id = f.target === 'screens' ? 'intake' : /^[ABC][1-5]$/.test(f.target) ? 'vessels' : 'overview'
+      setView(v => ({ id, n: v.n + 1 }))
+    }
+    previousTarget.current = f.target
+    setFocus(f)
+  }), [])
+
   // Dragging or zooming the plant ends the tour, so it does not fight the hand.
   const canvasRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -86,6 +109,7 @@ export function PlantScreen() {
 
   const goto = (id: PlantViewPreset) => {
     setTouring(false)
+    setFocus(undefined)
     setView((v) => ({ id, n: v.n + 1 }))
   }
 
@@ -131,7 +155,7 @@ export function PlantScreen() {
           className="ayn-plant-viewport relative isolate min-w-0 flex-1 overflow-hidden rounded-[14px] border bg-stage"
         >
           <div ref={canvasRef} className="absolute inset-0">
-            <Plant3D plantId={plantId} hour={hour} onSelect={setSelectedId} fill bare view={view.id} viewKey={view.n} />
+            <Plant3D target={focus?.target} plantId={plantId} hour={hour} onSelect={setSelectedId} fill bare view={view.id} viewKey={view.n} />
           </div>
 
           {/* Plant name and intake risk */}
@@ -152,7 +176,7 @@ export function PlantScreen() {
             <div className="flex rounded-full border bg-stage/80 p-1 backdrop-blur-sm" role="group" aria-label="Plant">
               <button
                 type="button"
-                onClick={() => setFollow(true)}
+                onClick={() => { setFocus(undefined); setFollow(true); goto('overview') }}
                 aria-pressed={follow}
                 className={cn(
                   'rounded-full px-4 py-1.5 text-base transition-colors',
@@ -166,6 +190,7 @@ export function PlantScreen() {
                   key={p.id}
                   type="button"
                   onClick={() => {
+                    setFocus(undefined)
                     setFollow(false)
                     setChosen(p.id)
                   }}
@@ -184,7 +209,7 @@ export function PlantScreen() {
             <div className="flex items-center gap-1 rounded-full border bg-stage/80 p-1 backdrop-blur-sm">
               <button
                 type="button"
-                onClick={() => setTouring((t) => !t)}
+                onClick={() => { setFocus(undefined); setTouring((t) => !t) }}
                 aria-pressed={touring}
                 aria-label={touring ? 'Stop the camera tour' : 'Start the camera tour'}
                 className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-base text-muted-foreground hover:text-foreground"
@@ -209,13 +234,22 @@ export function PlantScreen() {
             </div>
           </div>
 
-          <p className="pointer-events-none absolute bottom-4 left-6 text-base text-muted-foreground">
+          <p className="pointer-events-none absolute bottom-4 left-6 hidden text-base text-muted-foreground min-[1600px]:block">
             Drag to rotate, scroll to zoom, click a vessel for its readings
           </p>
         </section>
 
         {/* Trains at this plant */}
         <aside className="flex w-[400px] shrink-0 flex-col gap-4">
+          {focus && <section aria-live="polite" className="ayn-pop rounded-xl border border-primary/50 bg-primary/10 p-4">
+            <div className="flex items-center justify-between"><strong className="text-xl text-primary">{focusLabel(focus.target)} · Plant {focus.plant}</strong>
+              <button className="rounded-full border px-3 py-1" onClick={() => { goto('overview'); setFollow(true); setTouring(true) }}>Resume tour</button></div>
+            {impact && <div className="mt-3">
+              <p>Simulated loss · +{focus.hour.toFixed(1)} h snapshot</p>
+              <div className="mt-2 grid grid-cols-2"><div>Act now<br/><strong>{number(focus.preview?.now ?? impact.now.lost)} m³</strong></div>
+              <div>Wait {focus.delay} h<br/><strong>{number(focus.preview?.later ?? impact.later.lost)} m³</strong></div></div>
+            </div>}
+          </section>}
           <section className="flex min-h-0 flex-1 flex-col rounded-[14px] border bg-card px-6 pt-5 pb-3">
             <h2 className="text-lg font-medium text-muted-foreground">Trains at {plant.name}</h2>
             <p className="mt-1 flex justify-between text-sm text-muted-foreground">
@@ -224,7 +258,7 @@ export function PlantScreen() {
             </p>
             <ul key={plantId} className="ayn-swap mt-2 flex flex-col overflow-y-auto">
               {trains.map((t) => (
-                <li key={t.id} className="border-t first:border-t-0">
+                <li key={t.id} ref={focus?.target === t.id ? activeRow : undefined} className={cn('border-t first:border-t-0', focus?.target === t.id && 'bg-primary/15 text-primary')}>
                   <button
                     type="button"
                     onClick={() => setSelectedId(t.id)}
@@ -255,7 +289,7 @@ export function PlantScreen() {
             </ul>
           </section>
           <ul
-            className="flex flex-col gap-2 rounded-[14px] border bg-card px-6 py-4 text-base text-muted-foreground"
+            className={cn(focus && 'max-[1450px]:hidden', 'flex flex-col gap-2 rounded-[14px] border bg-card px-6 py-4 text-base text-muted-foreground')}
             aria-label="Colour legend"
           >
             <li>

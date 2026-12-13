@@ -14,6 +14,65 @@ Setup takes about an hour the first time: 20 minutes for the server, 20 for the
 Arduino IDE, 20 for wiring and testing. Nothing needs soldering if the LED ring
 arrives with wires attached (see step 3.2).
 
+## Three-screen rehearsal
+
+Open /plant, /console and /voice at the same origin in three windows. The plant
+camera stops touring when it receives a target. Use Resume tour to follow the
+bloom again. The windows use browser storage events locally. Separate devices
+need the same Supabase project and public Realtime broadcast enabled. Only the
+target, forecast hour and optional simulated loss comparison travel on the
+focus channel. All open screens in the project share this demo.
+
+Try these English prompts on /voice, spoken or typed.
+
+- “Show the pump at Plant B.”
+- “Show me train A3.”
+- “What if we delay cleaning A3 by six hours?”
+- “Which train should we clean first?”
+
+Named targets and delay comparisons work with typed input without a model.
+Microphone transcription and general questions use the existing voice backend.
+Ayn selects a single target per question. It prioritizes an explicit train and
+otherwise looks for named equipment or the first valid train in the answer.
+The equipment highlights identify model geometry. There is no independent
+telemetry for each component.
+
+### Simulation
+
+Select What if? on /console or Compare scenarios on /dashboard. The comparison
+uses a snapshot at the selected hour, even if playback continues. Try A3 near
++72 h to see a six-hour delay push up lost output. Early in playback both
+options can have the same downtime. A request to do nothing models a 72-hour
+wait followed by cleaning. Unspecified delays default to six hours.
+
+These are illustrative assumptions. The model holds the current pressure rate
+constant until cleaning, uses a two-hour clean and adds an hour of recovery per
+hour beyond the 15% limit, capped at six extra hours. Flow is nameplate MIGD
+times 4,546.09 cubic metres per day, divided by 24. Estimated lost production
+equals hourly flow times downtime. Defaults are AED 4 per cubic metre and
+1.5 cubic metres per household per day. Edit assumptions for a single comparison.
+Opening a new comparison restores defaults. Results are scenario estimates and
+do not change the forecast or operate equipment.
+
+### Incident response
+
+Run drill on /console rehearses the five stages locally without contacting
+Telegram. For live use, apply the updated supabase/notifications.sql and
+configure the existing Telegram webhook and service role. A delivered dispatch
+opens the newest incident. Tap Acknowledge, Start inspection, Complete
+intervention and Verify recovery in the original Telegram message. Each step
+records the crew member and time. Verification is a crew confirmation.
+The console then offers a downloadable text report. Download it before
+resetting the demo. Minimize returns to the forecast and View incident reopens it.
+
+Reflash the updated ESP32 sketch to see the progress colours. The moving
+light is white while waiting, blue after acknowledgement, cyan for inspection,
+violet after intervention and green after verification. The base colour still
+shows intake risk. Device polling shows the latest page for ten minutes.
+
+Run the offline checks with Node 24 or newer using
+`node --test scripts/test-operations.mjs`. The webhook check mocks Telegram and Supabase.
+
 ## 1. Parts
 
 Bought:

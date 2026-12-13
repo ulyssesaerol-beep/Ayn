@@ -2,11 +2,11 @@
 // alert (and for messages to the bot). It is public in proxy.ts, so it checks
 // the secret-token header Telegram sends with every call instead.
 //
-// On Acknowledge: the notification row is stamped with who and when (every
-// dashboard updates over realtime), the button is replaced by an
-// "Acknowledged by …" line, and the tapper sees a short confirmation.
+// Acknowledgement and each follow-up stamp the notification and advance
+// the inline button. Repeated taps cannot advance a later milestone.
 // Sending /chatid to the bot replies with the chat's id, for TELEGRAM_CHAT_ID.
-import { ackLine } from '@/lib/ayn/notify'
+import { actions, milestones, timeline } from '@/lib/ayn/incident'
+import { ackLine, type CrewNotification } from '@/lib/ayn/notify'
 import { supabaseAdmin } from '@/lib/ayn/supabase-admin'
 import { ACK_PREFIX, telegram, webhookSecret } from '@/lib/ayn/telegram'
 
@@ -58,49 +58,50 @@ export async function POST(request: Request) {
   return Response.json({ ok: true })
 }
 
-async function acknowledge(queryId: string, id: string, from: TgUser, message?: TgMessage) {
+async function acknowledge(queryId: string, token: string, from: TgUser, message?: TgMessage) {
+  const [id, step = '0'] = token.split(':')
+  const stage = Number(step)
   const name = displayName(from)
-  const now = new Date()
-  let ackedBy = name
-  let ackedAt = now
-  let first = true
-
+  const at = new Date()
   const db = supabaseAdmin()
-  if (db) {
-    const { data } = await db
-      .from('notifications')
-      .update({ acknowledged_at: now.toISOString(), acknowledged_by: name })
-      .eq('id', id)
-      .is('acknowledged_at', null)
-      .select('id')
-    if (!data?.length) {
-      // Already acknowledged (or unknown): report who got there first.
-      const { data: row } = await db
-        .from('notifications')
-        .select('acknowledged_at, acknowledged_by')
-        .eq('id', id)
-        .maybeSingle()
-      if (row?.acknowledged_at) {
-        first = false
-        ackedBy = row.acknowledged_by ?? 'the crew'
-        ackedAt = new Date(row.acknowledged_at)
-      }
-    }
-  }
-
-  const line = ackLine(ackedBy, ackedAt)
-  await telegram('answerCallbackQuery', {
-    callback_query_id: queryId,
-    text: first ? 'Acknowledged. The control room can see it.' : line,
-  })
-  if (first && message?.text) {
-    // Keep the original formatting (entities) and swap the button for the line.
+  const answer = (text: string) => telegram('answerCallbackQuery', { callback_query_id: queryId, text })
+  if (!message?.text || !Number.isInteger(stage) || !actions[stage]) return
+  if (!db) {
+    await answer('Acknowledged locally. Tracking is offline.')
     await telegram('editMessageText', {
-      chat_id: message.chat.id,
-      message_id: message.message_id,
-      text: `${message.text}\n\n${line}`,
-      entities: message.entities ?? [],
-      link_preview_options: { is_disabled: true },
+      chat_id: message.chat.id, message_id: message.message_id,
+      text: message.text + '\n\n' + ackLine(name, at), entities: message.entities ?? [],
     })
+    return
   }
+  const { data } = await db.from('notifications').select('*').eq('id', id)
+    .eq('kind', 'dispatch').eq('telegram_chat_id', String(message.chat.id))
+    .eq('telegram_message_id', message.message_id).maybeSingle()
+  if (!data) return answer('Page unavailable. Please try again.')
+  let row = data as CrewNotification
+  const current = timeline(row).length - 1
+  if (current === stage) {
+    const update = stage === 0
+      ? { acknowledged_at: at.toISOString(), acknowledged_by: name }
+      : { progress: [...(row.progress ?? []), { at: at.toISOString(), by: name }] }
+    const query = db.from('notifications').update(update).eq('id', id)
+    // Compare and swap so repeated taps cannot skip a stage.
+    const { data: saved } = await (stage === 0
+      ? query.is('acknowledged_at', null)
+      : query.eq('progress', JSON.stringify(row.progress ?? []))).select('*').maybeSingle()
+    if (!saved) return answer('Update not recorded. Check the incident setup and try again.')
+    row = saved as CrewNotification
+  }
+  const entries = timeline(row)
+  const next = entries.length - 1
+  const button = row.progress !== undefined && actions[next]
+  await answer(current === stage ? milestones[next] : 'Already recorded')
+  const lines = entries.slice(1).map((entry, i) => i === 0 ? ackLine(entry.by, new Date(entry.at)) :
+    milestones[i + 1] + ' · ' + entry.by + ' · ' + new Date(entry.at).toLocaleTimeString('en-GB', { timeZone: 'Asia/Dubai' }) + ' GST')
+  await telegram('editMessageText', {
+    chat_id: message.chat.id, message_id: message.message_id,
+    text: [row.message, ...lines].join('\n\n'),
+    reply_markup: { inline_keyboard: button ? [[{ text: button, callback_data: ACK_PREFIX + id + ':' + next }]] : [] },
+    link_preview_options: { is_disabled: true },
+  })
 }
