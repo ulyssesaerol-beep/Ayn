@@ -196,6 +196,7 @@ let pressId = 0
 async function handlePress() {
   const id = ++pressId // a newer press replaces an older one that is still retrying
   const started = Date.now()
+  const took = () => `${((Date.now() - started) / 1000).toFixed(1)} s`
   let told = false
   for (let attempt = 1; id === pressId && Date.now() - started < QUEUE_MS; attempt++) {
     try {
@@ -209,10 +210,10 @@ async function handlePress() {
       if (id !== pressId) return
       if (res.ok) {
         if (body.result === 'cooldown') {
-          log('Already paged a moment ago.')
+          log(`Already paged a moment ago (${took()}).`)
           send('E cooldown')
         } else {
-          log(`Crew paged for ${body.train}.`)
+          log(`Crew paged for ${body.train} (${took()}).`)
           send('E sent')
           setTimeout(poll, 300) // pick up the new page straight away
         }
@@ -236,9 +237,22 @@ async function handlePress() {
   if (id === pressId) log('Gave up: the press is older than a minute.')
 }
 
+// ---- Keep the page route warm ----------------------------------------------
+// A serverless route that has sat idle takes extra seconds to start. A GET on
+// the notify route answers 405 without paging anyone, but it keeps the route
+// ready for the next press.
+
+async function warm() {
+  try {
+    await fetch(`${cfg.url}/api/device/notify`, { headers: auth, signal: AbortSignal.timeout(8000) })
+  } catch {}
+}
+
 // ---- Go --------------------------------------------------------------------
 
 log(`Ayn bridge. Server: ${cfg.url}`)
 log('Close the Arduino Serial Monitor if it is open. Press the console button to page the crew.')
 connect()
 setInterval(poll, POLL_MS)
+warm()
+setInterval(warm, 25000)
