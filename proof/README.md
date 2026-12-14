@@ -12,7 +12,7 @@ Everything a judge needs to check that Ayn works, in one place.
 | Firmware for the console | [firmware/ayn-console](../firmware/ayn-console) | Done |
 | Real satellite data used by the first prototype (NOAA CoastWatch chlorophyll, HYCOM currents) | `Ayn_ desalination early warning.html` | Done |
 | Feedback from three testers, at least one from water, marine science or Al Dhafra | `proof/testers/` | 2 of 3 ([Dr Karol Sikora, UOWD](testers/karol.md), [Oliver Chipongian, TAQA Transmission](testers/oliver.md)) |
-| Reply from an Al Dhafra operator or authority | `proof/partnership/` | Waiting |
+| Partnership bonus: written reply from TAQA Transmission (Senior Engineer, Water Network Studies) on Shuweihat S2 | [proof/partnership/](partnership/README.md) | Done |
 
 ## Console screenshots
 

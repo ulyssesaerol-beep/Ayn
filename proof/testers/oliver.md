@@ -67,5 +67,5 @@ alongside the cleaning steps.
 
 ## Written feedback
 
-The full email is saved with the team. Contact details are not stored in this
-repo.
+The full email thread is in [proof/partnership](../partnership/oliver-chipongian-email-redacted.pdf)
+with contact details blacked out. See also the [partnership page](../partnership/README.md).
