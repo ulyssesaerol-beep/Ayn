@@ -60,8 +60,6 @@ unsigned long effectStart = 0;
 bool pressQueued = false;
 unsigned long pressQueuedAt = 0;
 
-void IRAM_ATTR onButtonChange();  // the button interrupt, defined below
-
 // ---- Setup -----------------------------------------------------------------
 
 void setup() {
@@ -71,7 +69,7 @@ void setup() {
   Serial.println("[ayn] console starting");
 
   pinMode(BUTTON_PIN, INPUT_PULLUP);
-  attachInterrupt(digitalPinToInterrupt(BUTTON_PIN), onButtonChange, CHANGE);
+  xTaskCreate(buttonTask, "button", 2048, NULL, 2, NULL);  // samples the button on its own
   delay(20);
   Serial.printf("[ayn] button pin at start: %s (should be HIGH)\n", digitalRead(BUTTON_PIN) == LOW ? "LOW" : "HIGH");
   ring.begin();
@@ -127,23 +125,50 @@ void loop() {
 
 // ---- Button ----------------------------------------------------------------
 
-// Presses are caught by an interrupt, not by reading the pin in loop(): the
-// loop spends about a second in each HTTPS request, and a quick press would
-// come and go unseen in between.
+// The button is sampled every millisecond by its own task, so a press is seen
+// even while loop() is busy in an HTTPS request (about a second at a time).
+//
+// The switch chatters: one press can flick the pin between LOW and HIGH a dozen
+// times. So the task does not trust single edges. It keeps a score that goes up
+// by two for every LOW sample and down by one for every HIGH sample (0 to 30).
+// A press counts when the score reaches 12, which a contact that is LOW for
+// even a third of the time will do. The button is ready again only when the
+// score has fallen back to 0, so chatter in between changes nothing.
 volatile bool pressPending = false;
-volatile unsigned long lastAccepted = 0;
-volatile unsigned long lastReleased = 0;
 
-void IRAM_ATTR onButtonChange() {
-  unsigned long now = millis();
-  if (digitalRead(BUTTON_PIN) == HIGH) {
-    lastReleased = now;  // let go (or a bounce): remember when
-    return;
-  }
-  // Pressed. Ignore the bounce right after a release and repeats within 1 s.
-  if (now - lastReleased > 80 && now - lastAccepted > 1000) {
-    lastAccepted = now;
-    pressPending = true;
+const int SCORE_MAX = 30;
+const int SCORE_PRESSED = 12;
+const unsigned long REPEAT_MS = 500;  // ignore a second press this soon after one
+
+void buttonTask(void* arg) {
+  (void)arg;
+  int score = 0;
+  int peak = 0;
+  bool down = false;
+  unsigned long lastAccepted = 0;
+  for (;;) {
+    if (digitalRead(BUTTON_PIN) == LOW) {
+      score += 2;
+      if (score > SCORE_MAX) score = SCORE_MAX;
+    } else if (score > 0) {
+      score--;
+    }
+    if (score > peak) peak = score;
+
+    if (!down && score >= SCORE_PRESSED) {
+      down = true;
+      unsigned long now = millis();
+      if (lastAccepted == 0 || now - lastAccepted > REPEAT_MS) {
+        lastAccepted = now;
+        pressPending = true;
+      }
+    } else if (score == 0) {
+      // Contact was seen but never strong enough to count: say so.
+      if (!down && peak > 0) Serial.printf("[ayn] weak contact ignored (peak %d, needs %d)\n", peak, SCORE_PRESSED);
+      down = false;
+      peak = 0;
+    }
+    vTaskDelay(1);
   }
 }
 
