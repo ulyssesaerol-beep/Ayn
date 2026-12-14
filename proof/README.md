@@ -11,7 +11,7 @@ Everything a judge needs to check that Ayn works, in one place.
 | Parts list and wiring | [docs/CONSOLE.md](../docs/CONSOLE.md), section 1 | Done |
 | Firmware for the console | [firmware/ayn-console](../firmware/ayn-console) | Done |
 | Real satellite data used by the first prototype (NOAA CoastWatch chlorophyll, HYCOM currents) | `Ayn_ desalination early warning.html` | Done |
-| Feedback from three testers, at least one from water, marine science or Al Dhafra | `proof/testers/` | To do |
+| Feedback from three testers, at least one from water, marine science or Al Dhafra | `proof/testers/` | 1 of 3 ([Dr Karol Sikora, UOWD](testers/karol.md)) |
 | Reply from an Al Dhafra operator or authority | `proof/partnership/` | Waiting |
 
 ## Console screenshots
