@@ -356,3 +356,9 @@ instead of the demo password.
 
 If the hotspot drops when the button is pressed, the firmware keeps the press
 and sends it when it reconnects, as long as that is within a minute.
+
+## USB mode (no Wi-Fi on the ESP32)
+
+If the hotspot or venue Wi-Fi is unreliable, run the console over USB. The
+ESP32 reports the button to the laptop, and a small program on the laptop pages
+the crew and feeds the ring. See [bridge/README.md](../bridge/README.md).

@@ -1,0 +1,13 @@
+{
+  "name": "ayn-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Runs on the laptop. Reads the console button over USB and pages the crew through the Ayn server.",
+  "type": "module",
+  "scripts": {
+    "start": "node ayn-bridge.mjs"
+  },
+  "dependencies": {
+    "serialport": "^12.0.0"
+  }
+}
