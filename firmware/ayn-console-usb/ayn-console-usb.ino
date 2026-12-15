@@ -285,7 +285,7 @@ void render(unsigned long now) {
   else if (incidentStage == 1) comet(now, 2000, 100, 160, 255);
   else if (incidentStage == 2) comet(now, 1100, 20, 210, 255);
   else if (incidentStage == 3) comet(now, 1600, 210, 120, 255);
-  else if (incidentStage == 4) comet(now, 2400, 20, 255, 100);
+  // Stage 4 (recovery done): no comet, the ring goes back to the plain danger colour.
 
   ring.show();
 }
