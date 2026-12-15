@@ -38,6 +38,37 @@ root. The token is never printed.
 
 Opening the port restarts the ESP32. That is normal.
 
+## Two boards: one for the button, one for the ring
+
+The bridge also runs a button board and a ring board at the same time. Both plug
+into the laptop.
+
+| Board | Sketch | Wiring |
+|-------|--------|--------|
+| Button | `firmware/ayn-button-usb/ayn-button-usb.ino` | button COM to GND, NO to GPIO 27, button LED to VIN and GND |
+| Ring | `firmware/ayn-ring-usb/ayn-ring-usb.ino` | ring DI to GPIO 13, ring 5V to VIN, ring GND to GND |
+
+1. Upload each sketch to its own board, one at a time, so you know which is which.
+   Label the boards.
+2. Plug both in, close the Serial Monitor, and run `npm start` as before.
+
+Each board says what it is when it starts, so the bridge finds them by itself:
+
+```
+Connected to the button board on COM4.
+Connected to the ring board on COM5.
+```
+
+If you want to name the ports, use `npm start -- --button COM4 --ring COM5`.
+
+On a press the button board sends `PRESS`. The bridge tells the ring board to
+light white straight away, then pages the crew and sends the result to the ring
+as before. The on-board blue LED of the button board blinks for 200 ms on each
+press, so you can check the button without looking at the ring.
+
+The single-board sketch (`ayn-console-usb`) still works. The bridge uses it if
+that is what is plugged in.
+
 ## What you see
 
 | Ring | Meaning |

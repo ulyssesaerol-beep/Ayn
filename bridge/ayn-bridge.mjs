@@ -3,13 +3,16 @@
 //   ESP32 button  --USB-->  this program  --HTTPS-->  Ayn server  -->  Telegram
 //   ESP32 ring    <--USB--  this program  <--HTTPS--  Ayn server
 //
-// The ESP32 needs no Wi-Fi. The laptop already has a working connection for the
-// dashboard, so the press goes out over that. Needs the USB firmware in
-// firmware/ayn-console-usb on the ESP32, and the Arduino Serial Monitor closed.
+// The ESP32 boards need no Wi-Fi. The laptop already has a working connection for
+// the dashboard, so the press goes out over that. Use either one board with
+// firmware/ayn-console-usb (button and ring together), or two boards: one with
+// firmware/ayn-button-usb and one with firmware/ayn-ring-usb. Close the Arduino
+// Serial Monitor first.
 //
 //   npm install
-//   npm start                  finds the ESP32 by itself
-//   npm start -- --port COM4   or name the port
+//   npm start                                finds the boards by itself
+//   npm start -- --button COM4 --ring COM5   or name the ports
+//   npm start -- --port COM4                 one board on a named port
 //
 // The server address and device token come from, in this order: the AYN_URL and
 // AYN_DEVICE_TOKEN environment variables, firmware/ayn-console/secrets.h, and
@@ -65,75 +68,123 @@ if (!cfg.token || cfg.token.startsWith('paste-the')) {
 const auth = { Authorization: `Bearer ${cfg.token}` }
 
 // ---- USB -------------------------------------------------------------------
+// One or two ESP32 boards. A board says what it is when it starts, or when we
+// send it "?":  READY ayn-console-usb (button and ring on one board),
+// READY ayn-button-usb or READY ayn-ring-usb (two boards). A board that stays
+// silent for 3 seconds is treated as an old console board.
 
-let port = null
+const devices = new Map() // port path -> { path, port, role }
+const opening = new Set()
+const failed = new Map() // port path -> last error text, so each error is logged once
+let noneLogged = false
 
+const hints = {
+  ring: argValue('--ring'),
+  button: argValue('--button'),
+}
+function argValues(name) {
+  const out = []
+  process.argv.forEach((a, i) => {
+    if (a === name && process.argv[i + 1]) out.push(process.argv[i + 1])
+  })
+  return out
+}
+
+// To the board that shows the light: the ring board, or the single console board.
 function send(line) {
-  if (port?.isOpen) port.write(line + '\n')
-}
-
-async function findPort() {
-  const named = argValue('--port') || process.env.AYN_PORT
-  if (named) return named
-  const ports = await SerialPort.list()
-  const text = (p) => `${p.manufacturer || ''} ${p.friendlyName || ''} ${p.pnpId || ''}`
-  const hit =
-    ports.find((p) => /^1a86$/i.test(p.vendorId || '')) || // CH340, the chip on the ESP32 boards
-    ports.find((p) => /ch340|cp210|silicon labs|usb serial/i.test(text(p)))
-  return hit?.path
-}
-
-let connecting = false
-
-async function connect() {
-  if (connecting) return
-  connecting = true
-  try {
-    const portPath = await findPort()
-    if (!portPath) {
-      log('No ESP32 found on USB. Plug it in (retrying).')
-      return retry()
-    }
-    const p = new SerialPort({ path: portPath, baudRate: 115200, autoOpen: false })
-    p.on('error', (e) => log(`serial error: ${e.message}`))
-    p.on('close', () => {
-      if (port === p) {
-        log('USB closed. Retrying.')
-        port = null
-        retry()
-      }
-    })
-    p.pipe(new ReadlineParser({ delimiter: '\n' })).on('data', onLine)
-    p.open((err) => {
-      if (err) {
-        log(`Cannot open ${portPath}: ${err.message}. Close the Arduino Serial Monitor and try again.`)
-        retry()
-        return
-      }
-      port = p
-      log(`Connected to the console on ${portPath}.`)
-      lastLine = ''
-      poll()
-    })
-  } finally {
-    connecting = false
+  for (const d of devices.values()) {
+    if ((d.role === 'ring' || d.role === 'console') && d.port.isOpen) d.port.write(line + '\n')
   }
 }
 
-let retryTimer = null
-function retry() {
-  clearTimeout(retryTimer)
-  retryTimer = setTimeout(connect, 2000)
+async function candidatePaths() {
+  const named = [hints.ring, hints.button, ...argValues('--port'), process.env.AYN_PORT].filter(Boolean)
+  if (named.length) return [...new Set(named)]
+  const ports = await SerialPort.list()
+  const text = (p) => `${p.manufacturer || ''} ${p.friendlyName || ''} ${p.pnpId || ''}`
+  return ports
+    .filter((p) => /^1a86$/i.test(p.vendorId || '') || /ch340|cp210|silicon labs|usb serial/i.test(text(p)))
+    .map((p) => p.path)
 }
 
-function onLine(raw) {
+async function scan() {
+  let paths = []
+  try {
+    paths = await candidatePaths()
+  } catch (e) {
+    log(`Could not list USB ports: ${e.message}`)
+  }
+  if (paths.length === 0 && devices.size === 0) {
+    if (!noneLogged) log('No ESP32 found on USB. Plug it in (retrying).')
+    noneLogged = true
+  } else if (paths.length > 0) {
+    noneLogged = false
+  }
+  for (const path of paths) if (!devices.has(path) && !opening.has(path)) openDevice(path)
+}
+
+function roleOf(text) {
+  if (text.includes('button')) return 'button'
+  if (text.includes('ring')) return 'ring'
+  if (text.includes('console')) return 'console'
+  return null
+}
+
+function setRole(dev, role) {
+  if (!role || dev.role === role) return
+  dev.role = role
+  const what = { console: 'the console (button and ring)', button: 'the button board', ring: 'the ring board' }[role]
+  log(`Connected to ${what} on ${dev.path}.`)
+  if (role === 'ring' || role === 'console') {
+    lastLine = ''
+    poll()
+  }
+}
+
+function openDevice(path) {
+  opening.add(path)
+  const p = new SerialPort({ path, baudRate: 115200, autoOpen: false })
+  const dev = { path, port: p, role: null }
+  p.on('error', (e) => log(`serial error on ${path}: ${e.message}`))
+  p.on('close', () => {
+    if (devices.get(path) === dev) {
+      devices.delete(path)
+      log(`${dev.role ?? 'A board'} on ${path} disconnected. Retrying.`)
+    }
+  })
+  p.pipe(new ReadlineParser({ delimiter: '\n' })).on('data', (line) => onLine(dev, line))
+  p.open((err) => {
+    opening.delete(path)
+    if (err) {
+      const msg = `Cannot open ${path}: ${err.message}. Close the Arduino Serial Monitor and try again.`
+      if (failed.get(path) !== msg) log(msg)
+      failed.set(path, msg)
+      return
+    }
+    failed.delete(path)
+    devices.set(path, dev)
+    setTimeout(() => p.isOpen && p.write('?\n'), 800) // ask who it is, in case it did not reset
+    setTimeout(() => {
+      if (!dev.role && devices.get(path) === dev) {
+        const forced = path === hints.ring ? 'ring' : path === hints.button ? 'button' : 'console'
+        setRole(dev, forced)
+      }
+    }, 3000)
+  })
+}
+
+function onLine(dev, raw) {
   const line = raw.trim()
   if (!line) return
   if (line === 'PRESS') {
+    if (dev.role === 'ring') return
     log('Button pressed.')
+    send('P') // the ring lights white straight away
     handlePress()
-  } else if (line.startsWith('READY') || line.startsWith('INFO')) {
-    log(`console: ${line}`)
+  } else if (line.startsWith('READY')) {
+    setRole(dev, roleOf(line) || dev.role)
+  } else if (line.startsWith('INFO')) {
+    log(`${dev.role ?? 'board'}: ${line}`)
   }
 }
 
@@ -252,7 +303,8 @@ async function warm() {
 
 log(`Ayn bridge. Server: ${cfg.url}`)
 log('Close the Arduino Serial Monitor if it is open. Press the console button to page the crew.')
-connect()
+scan()
+setInterval(scan, 3000)
 setInterval(poll, POLL_MS)
 warm()
 setInterval(warm, 25000)
