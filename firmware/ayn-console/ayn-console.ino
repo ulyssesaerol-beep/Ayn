@@ -48,6 +48,8 @@ enum Light { LIGHT_UNKNOWN, LIGHT_GREEN, LIGHT_AMBER, LIGHT_RED };
 Light light = LIGHT_UNKNOWN;
 String dispatchId = "";      // latest page the server reported
 int incidentStage = 0;
+unsigned long recoveredAt = 0;
+const unsigned long RECOVERED_GREEN_MS = 5000;
 bool dispatchAcked = false;  // has it been acknowledged
 unsigned long lastGoodPoll = 0;
 unsigned long lastPoll = 0;
@@ -232,7 +234,9 @@ void poll() {
       Serial.printf("[ayn] acknowledged by %s\n", (const char*)(d["by"] | "the crew"));
       startEffect(FX_ACK);
     }
-    incidentStage = d["stage"] | 0;
+    int newStage = d["stage"] | 0;
+    if (newStage == 4 && incidentStage != 4) recoveredAt = millis();
+    incidentStage = newStage;
     dispatchId = id;
     dispatchAcked = acked;
   }
@@ -368,6 +372,11 @@ void render(unsigned long now) {
     default:
       r = 60, g = 60, b = 60;
       level = 0.4f;
+  }
+  // Recovery just finished: hold steady green for 5 seconds, then show the danger colour again.
+  if (incidentStage == 4 && now - recoveredAt < RECOVERED_GREEN_MS) {
+    r = 0, g = 220, b = 90;
+    level = 1.0f;
   }
   fill(rgb(r, g, b, level));
 

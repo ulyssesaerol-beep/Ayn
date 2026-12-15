@@ -40,6 +40,8 @@ enum Light { LIGHT_UNKNOWN, LIGHT_GREEN, LIGHT_AMBER, LIGHT_RED, LIGHT_OFFLINE }
 
 Light light = LIGHT_OFFLINE;
 int incidentStage = 0;
+unsigned long recoveredAt = 0;
+const unsigned long RECOVERED_GREEN_MS = 5000;
 bool dispatchWaiting = false;  // paged and nobody has acknowledged yet
 unsigned long lastState = 0;   // when the laptop last sent the light; 0 = never
 
@@ -152,6 +154,7 @@ void handleLine(const String& s) {
               : c == 'r' ? LIGHT_RED
               : c == 'u' ? LIGHT_UNKNOWN
                          : LIGHT_OFFLINE;
+      if (stage == 4 && incidentStage != 4) recoveredAt = millis();
       incidentStage = stage;
       dispatchWaiting = waiting != 0;
       lastState = millis();
@@ -277,6 +280,11 @@ void render(unsigned long now) {
     default:
       r = 60, g = 60, b = 60;
       level = 0.4f;
+  }
+  // Recovery just finished: hold steady green for 5 seconds, then show the danger colour again.
+  if (incidentStage == 4 && now - recoveredAt < RECOVERED_GREEN_MS) {
+    r = 0, g = 220, b = 90;
+    level = 1.0f;
   }
   fill(rgb(r, g, b, level));
 
