@@ -1,6 +1,6 @@
 # Ayn | Algal bloom early warning for desalination plants
 
-[Live demo](https://ayn-pi.vercel.app) · [Dashboard](https://ayn-pi.vercel.app/dashboard) · [Three-screen walkthrough](#try-the-three-screen-demo) · [Run locally](#quick-start)
+[Demo video](https://youtu.be/akNgww-1rGo) · [Live demo](https://ayn-pi.vercel.app) · [Dashboard](https://ayn-pi.vercel.app/dashboard) · [Three-screen walkthrough](#try-the-three-screen-demo) · [Run locally](#quick-start)
 
 Ayn helps desalination crews answer three questions. Which intake is in the path
 of a bloom? Which reverse osmosis (RO) train will need cleaning first? How much
@@ -14,11 +14,20 @@ page is public. The interactive screens require the demo password.
 Built for **Tatweer, Track 1: Environment**, with a focus on plants on the Al
 Dhafra coast such as Shuweihat S4.
 
+## Demo video
+
+[![Ayn demo video](https://img.youtube.com/vi/akNgww-1rGo/hqdefault.jpg)](https://youtu.be/akNgww-1rGo)
+
+[Watch the demo on YouTube](https://youtu.be/akNgww-1rGo) (3:51). It shows the full loop on the physical
+console: the replay builds from green to red, the red button pages the crew on
+Telegram, the crew acknowledges, and the ring tracks recovery. It then shows
+Ask Ayn by voice and the feedback from the people who tested Ayn.
+
 | | |
 |---|---|
 | ![Console, intake light red](proof/screenshots/console-3-red.png) | ![Crew paged](proof/screenshots/console-4-crew-paged.png) |
 
-[Six-minute walkthrough from the 10 December check-in](https://www.youtube.com/watch?v=bh6cx6yayTw) · [Project files](https://drive.google.com/drive/folders/1huCG4z7EGji_0Pzo0uXcq5q7JUJyLdiU?usp=sharing)
+[Earlier six-minute walkthrough from the 10 December check-in](https://www.youtube.com/watch?v=bh6cx6yayTw) · [Project files](https://drive.google.com/drive/folders/1huCG4z7EGji_0Pzo0uXcq5q7JUJyLdiU?usp=sharing)
 
 ## Try the three-screen demo
 
